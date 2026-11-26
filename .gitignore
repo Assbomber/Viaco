@@ -1,0 +1,26 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Go
+apps/api/bin/
+apps/api/tmp/
+*.test
+*.out
+
+# Node / Next.js
+node_modules/
+.next/
+.turbo/
+out/
+dist/
+coverage/
+
+# Repo-local pinned toolchain (make tools)
+.tools/

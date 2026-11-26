@@ -1,2 +1,203 @@
 # Viaco
-Viaco ( Via means "by way of / journey" + Co meaning "together / community" ) is a social travel platform where you can watch live journeys unfold across the globe, host local or multi-day trips, and connect with fellow travelers heading your way.
+
+Viaco (*Via*: "by way of / journey" + *Co*: "together / community") is a social travel platform where you can watch live journeys unfold across the globe, host local or multi-day trips, and connect with fellow travelers heading your way.
+
+> **Status:** early stage. The repo contains the project skeleton: a Next.js frontend and a Go API with a health check. Features are being built.
+
+---
+
+## Quick start
+
+```bash
+git clone https://github.com/Assbomber/Viaco.git
+cd Viaco
+make setup     # one-time: installs Go, Node, pnpm and all dependencies
+make dev       # starts the web app and the API
+```
+
+| App      | URL                            |
+|----------|--------------------------------|
+| Web      | http://localhost:3000          |
+| API      | http://localhost:8080/healthz  |
+
+Press `Ctrl+C` to stop both servers.
+
+### Prerequisites
+
+You only need `git`, `make`, `curl` and `tar`. You **don't** need to install Go, Node or pnpm. `make setup` downloads the exact versions the project uses.
+
+| OS      | What to do |
+|---------|------------|
+| macOS   | Run `xcode-select --install` once, if you haven't already. It provides `git` and `make`. |
+| Linux   | Usually preinstalled. If not, install them, e.g. `sudo apt install build-essential curl git` on Debian/Ubuntu. |
+| Windows | Use [WSL](https://learn.microsoft.com/windows/wsl/install) (Ubuntu) and run everything inside it. |
+
+### Check that it works
+
+```bash
+curl http://localhost:8080/healthz    # → {"status":"ok"}
+```
+
+Then open http://localhost:3000. You should see the Next.js start page.
+
+---
+
+## Everyday commands
+
+Run `make` with no arguments to list every command.
+
+| Command          | What it does |
+|------------------|--------------|
+| `make setup`     | Installs tools, dependencies and git hooks. Run again after pulling changes that add dependencies. |
+| `make dev`       | Runs the web app and API together |
+| `make dev-web`   | Runs only the frontend |
+| `make dev-api`   | Runs only the API |
+| `make build`     | Production build of the web app, plus API binaries in `apps/api/bin/` |
+| `make lint`      | ESLint and TypeScript typecheck for the frontend; `go vet` and a `gofmt` check for the API |
+| `make fmt`       | Auto-formats Go code |
+| `make test`      | Runs tests |
+| `make clean`     | Removes build output |
+
+**Before opening a pull request, run `make lint test build`.**
+
+---
+
+## Git hooks & commit messages
+
+`make setup` installs git hooks (via [Lefthook](https://lefthook.dev), configured in `lefthook.yml`). They run automatically:
+
+| When          | What runs | On |
+|---------------|-----------|----|
+| `git commit`  | `gofmt` (auto-fixes and re-stages), `go vet` | Staged Go files |
+| `git commit`  | `eslint --fix` (auto-fixes and re-stages; blocks on remaining errors or warnings) | Staged web files |
+| `git commit`  | Commit message format check | The message |
+| `git push`    | `go test`, web TypeScript typecheck | Whole project |
+
+### Commit message format
+
+We use [Conventional Commits](https://www.conventionalcommits.org): `<type>(<optional scope>): <description>`
+
+```
+feat(trips): allow hosts to approve join requests
+fix(api): return 404 for unknown trip
+docs: add API setup notes
+chore: bump Go to 1.27.4
+```
+
+**Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. Add `!` for breaking changes, e.g. `feat(api)!: rename trip fields`.
+
+### Useful commands
+
+```bash
+make hooks-run                  # run pre-commit checks on all files
+make hooks-run HOOK=pre-push    # run pre-push checks now
+LEFTHOOK=0 git commit ...       # skip hooks (emergencies only)
+```
+
+---
+
+## Tooling: pinned versions
+
+Everyone on the team uses the same versions:
+
+| Tool | Version         |
+|------|-----------------|
+| Go   | 1.27.4          |
+| Node | 26.13.1 (LTS)   |
+| pnpm | 12.23.0         |
+| Lefthook | 2.2.4       |
+
+- `make setup` installs them into **`.tools/`** inside the repo. The downloads are checksum-verified, and git ignores the folder.
+- Every `make` command uses these tools automatically, even if you have other versions installed globally.
+- **To change a version,** edit the variables at the top of the `Makefile`, then run `make tools`.
+
+### Using the tools directly in your terminal
+
+To run `go`, `node` or `pnpm` yourself (e.g. to add a dependency), first load the pinned tools into your shell:
+
+```bash
+eval "$(make env)"     # current terminal session only
+go version             # → go1.27.4
+```
+
+### Adding dependencies
+
+```bash
+eval "$(make env)"
+
+# Frontend (npm package)
+cd apps/web && pnpm add <package>          # e.g. pnpm add maplibre-gl
+cd apps/web && pnpm add -D <package>       # dev dependency
+
+# Backend (Go module)
+cd apps/api && go get <module>@latest && go mod tidy
+```
+
+Commit the updated lockfiles (`apps/web/pnpm-lock.yaml`, `apps/api/go.mod`, `apps/api/go.sum`) with your change.
+
+### Editor setup (VS Code)
+
+- Install the **Go**, **ESLint** and **Tailwind CSS IntelliSense** extensions.
+- Point the Go extension at the pinned Go by adding this to your user or workspace settings:
+  ```json
+  { "go.goroot": "${workspaceFolder}/.tools/go" }
+  ```
+- Alternatively, start VS Code from a terminal after running `eval "$(make env)"`, so it inherits the pinned tools.
+
+---
+
+## Project structure
+
+```
+Viaco/
+├── apps/
+│   ├── web/                    Next.js 16 frontend (React 19, TypeScript, Tailwind CSS v4)
+│   │   ├── public/             Static assets
+│   │   └── src/
+│   │       ├── app/            Routes (App Router). (auth) = login/signup, (main) = app pages
+│   │       ├── components/     ui/ (primitives), layout/, map/ (homepage live map)
+│   │       ├── features/       Feature modules: trips, events, chat, profile…
+│   │       ├── hooks/          Reusable React hooks
+│   │       ├── lib/            API client, utilities
+│   │       ├── stores/         Client-side state
+│   │       └── types/          Shared TypeScript types
+│   │
+│   └── api/                    Go backend (standard library only, for now)
+│       ├── cmd/
+│       │   ├── api/            HTTP server entry point  → make dev-api
+│       │   └── worker/         Background jobs entry point
+│       ├── internal/           Business logic, one folder per feature: auth, user, trip,
+│       │   │                   event, membership, chat, review, notification, mapfeed
+│       │   └── platform/       Shared infra: config, database, cache, httpx, realtime, logger
+│       ├── db/                 migrations/, queries/, seeds/
+│       └── test/               Integration tests
+│
+├── api-spec/                   OpenAPI spec, the contract between web and API
+├── infra/scripts/              Tooling scripts (e.g. install-tools.sh used by make setup)
+├── docs/architecture/          Architecture notes and decisions
+├── .github/workflows/          CI
+└── Makefile                    Single entry point for all dev commands
+```
+
+### Configuration
+
+| Variable   | Used by | Default | Purpose |
+|------------|---------|---------|---------|
+| `API_PORT` | API     | `8080`  | Port the API listens on |
+
+Example: `API_PORT=9000 make dev-api`
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| `make: command not found` (macOS) | Run `xcode-select --install`. |
+| `Port 3000/8080 already in use` | Stop the other process (`lsof -i :3000`), or for the API use another port: `API_PORT=9000 make dev-api`. |
+| `go`, `node` or `pnpm` not found when running directly | Run `eval "$(make env)"` in that terminal first. |
+| Wrong tool version, or a broken install | `make clean-tools && make setup` reinstalls everything from scratch. |
+| Dependencies out of date after `git pull` | Run `make setup` again. |
+| Commit rejected: "doesn't follow Conventional Commits" | Reword it as `type(scope): description`. See [Commit message format](#commit-message-format). |
+| Hooks not running | Run `make hooks` to reinstall them. Hooks need `.tools/`, so run `make setup` if you deleted it. |
+| `Unsupported OS` during setup | Native Windows isn't supported. Use WSL. |

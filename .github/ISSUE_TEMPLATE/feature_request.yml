@@ -1,0 +1,60 @@
+name: ✨ Feature request
+description: Suggest a new feature or an improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first. The best solution often comes out of the discussion.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem does this solve, and for whom (traveler, trip host, admin)?
+      placeholder: As a trip host, I can't see who has requested to join until I open each trip…
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How would you like it to work?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you've thought about.
+
+  - type: checkboxes
+    id: area
+    attributes:
+      label: Area
+      description: Which parts of the product would this touch?
+      options:
+        - label: Web (frontend)
+        - label: API (backend)
+        - label: Live map
+        - label: Trips & events
+        - label: Profiles & reviews
+        - label: Chat & notifications
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How will we know it's done?
+      placeholder: |
+        - [ ] Host sees a "Pending requests" badge on the dashboard
+        - [ ] Badge count updates in real time
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, screenshots, links or examples from other apps.

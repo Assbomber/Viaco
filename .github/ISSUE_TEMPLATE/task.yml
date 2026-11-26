@@ -1,0 +1,40 @@
+name: 🛠️ Task
+description: Internal engineering work (refactor, tech debt, tooling, infra, chores)
+title: "[Task]: "
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What needs to be done?
+      placeholder: Add docker-compose for Postgres + PostGIS and Redis, with make db-up / db-down
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What does this unblock or improve?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web (frontend)
+        - API (backend)
+        - Database
+        - Infra / CI / tooling
+        - Docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      placeholder: |
+        - [ ] …
+        - [ ] README updated

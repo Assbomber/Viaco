@@ -1,0 +1,4 @@
+# pnpm settings for the web app (not a multi-package workspace).
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

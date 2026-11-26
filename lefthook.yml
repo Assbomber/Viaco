@@ -1,0 +1,45 @@
+# Git hooks, managed by Lefthook (https://lefthook.dev).
+# Installed automatically by `make setup`. Uses the pinned tools in .tools/.
+#
+# Skip in an emergency:   LEFTHOOK=0 git commit ...
+# Run a hook manually:    make hooks-run HOOK=pre-commit
+
+rc: infra/scripts/tools-env.sh
+
+# Fast checks on staged files only.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gofmt
+      glob: "apps/api/**/*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+
+    - name: go vet
+      glob: "apps/api/**/*.go"
+      root: "apps/api/"
+      run: go vet ./...
+
+    - name: eslint
+      glob: "apps/web/**/*.{js,jsx,ts,tsx,mjs,cjs}"
+      root: "apps/web/"
+      run: pnpm exec eslint --fix --max-warnings=0 {staged_files}
+      stage_fixed: true
+
+# Enforce Conventional Commits: feat(scope): description
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: bash infra/scripts/check-commit-msg.sh {1}
+
+# Slower checks before code leaves your machine.
+pre-push:
+  parallel: true
+  jobs:
+    - name: go test
+      root: "apps/api/"
+      run: go test ./...
+
+    - name: web typecheck
+      root: "apps/web/"
+      run: pnpm typecheck
