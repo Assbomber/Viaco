@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viaco — Travel together, live on the map</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#04070E',
+                            900: '#070B14',
+                            800: '#0E1525',
+                            700: '#182235',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #070B14;
+            color: #F8FAFC;
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        }
+
+        /* Custom sleek scrollbars */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #070B14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1E293B;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* Hide horizontal scrollbar on trend rail while keeping scrollability */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Glassmorphism surfaces */
+        .glass-card {
+            background: rgba(14, 21, 37, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-bar {
+            background: rgba(10, 16, 29, 0.84);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(16, 185, 129, 0.08);
+        }
+
+        /* Radar ping keyframe */
+        @keyframes radarPulse {
+            0% { transform: scale(1); opacity: 0.9; }
+            75%, 100% { transform: scale(2.6); opacity: 0; }
+        }
+        .animate-radar-pulse {
+            animation: radarPulse 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+        }
+
+        /* Drawer slide transition */
+        .drawer-closed {
+            transform: translateX(100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .drawer-open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Subtle card lift */
+        .trip-card {
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+        }
+        .trip-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 40px -15px rgba(0, 0, 0, 0.7);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- ==================== 1. MINIMAL STICKY TOP BAR ==================== -->
+    <header class="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-[#070B14]/85 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+            <!-- Brand Logo -->
+            <a href="#" onclick="resetSearchHighlight(event)" class="flex items-center gap-2.5 group">
+                <div class="relative flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 group-hover:border-emerald-400/60 transition-colors">
+                    <span class="absolute inline-flex h-3.5 w-3.5 rounded-full bg-emerald-400/70 animate-radar-pulse"></span>
+                    <svg class="relative w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9" stroke-opacity="0.35"/>
+                        <circle cx="12" cy="12" r="5" stroke-opacity="0.6"/>
+                        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+                        <path d="M12 12L18.5 5.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <span class="font-display text-xl font-extrabold tracking-tight text-white leading-none">Viaco</span>
+                    <span class="text-[10px] font-medium text-slate-400 tracking-wide mt-0.5 hidden sm:block">LIVE ROUTE RADAR</span>
+                </div>
+            </a>
+
+            <!-- Right Actions (No Cluttered Nav Links) -->
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <button onclick="openLoginModal()" id="loginNavBtn" class="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors">
+                    Log in
+                </button>
+                <button onclick="openHostModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-lg shadow-emerald-500/25 transition-all active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                    </svg>
+                    <span>Host a Route</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== 2. ABOVE-THE-FOLD HERO: FULL-VIEWPORT LIVE RADAR MAP ==================== -->
+    <section class="relative w-full h-[calc(100vh-4rem)] min-h-[600px] max-h-[920px] bg-[#04070E] overflow-hidden border-b border-white/[0.07]">
+        <!-- Interactive HTML5 Canvas -->
+        <canvas id="radarCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Radial edge vignette for depth & readability -->
+        <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_45%,rgba(4,7,14,0.82)_100%)]"></div>
+
+        <!-- Hover Tooltip (Positioned dynamically via JS) -->
+        <div id="mapTooltip" class="pointer-events-none fixed z-30 hidden glass-card rounded-xl px-3.5 py-2.5 shadow-2xl max-w-[270px] transition-opacity duration-100">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="ttRoute" class="text-xs font-bold text-white">Delhi → Leh</span>
+                <span id="ttTierBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Live</span>
+            </div>
+            <p id="ttMeta" class="text-[11px] text-slate-300">4x4 Road Trip · 2 seats left · ₹3,200/seat</p>
+            <p class="text-[10px] text-emerald-400 font-medium mt-1">Click arc to view &amp; join →</p>
+        </div>
+
+        <!-- Top-Left Floating Live Pulse Badge -->
+        <div class="absolute top-4 left-4 sm:top-5 sm:left-6 z-20 flex flex-col gap-2">
+            <div class="glass-card rounded-full px-3.5 py-2 flex items-center gap-2.5 shadow-lg">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span class="animate-radar-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+                </span>
+                <span class="text-xs font-medium text-slate-200">
+                    <strong id="pulseActiveRoutes" class="text-white font-semibold">38</strong> active routes ·
+                    <strong id="pulseOpenSeats" class="text-emerald-400 font-semibold">94</strong> open seats this month
+                </span>
+            </div>
+
+            <!-- Subtle Legend (Desktop) -->
+            <div class="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-full bg-[#070B14]/70 border border-white/[0.06] text-[11px] text-slate-400 w-fit">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Exact</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Overlap</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-violet-400"></span> Destination</span>
+            </div>
+        </div>
+
+        <!-- Top-Right Region Toggle & Active Filter Indicator -->
+        <div class="absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex items-center gap-2">
+            <div class="glass-card rounded-xl p-1 flex items-center text-xs font-medium">
+                <button onclick="setMapRegion('asia')" id="regionBtn-asia" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all">
+                    India &amp; Asia
+                </button>
+                <button onclick="setMapRegion('global')" id="regionBtn-global" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all">
+                    Global View
+                </button>
+            </div>
+            <button id="clearFocusBtn" onclick="resetSearchHighlight()" class="hidden glass-card hover:bg-slate-800/90 text-xs text-slate-300 hover:text-white px-3 py-2 rounded-xl transition-colors">
+                Reset Filter ✕
+            </button>
+        </div>
+
+        <!-- Bottom-Anchored Airbnb-Style Floating Search Bar & Quick-Test Pills -->
+        <div class="absolute bottom-5 sm:bottom-7 left-0 right-0 z-20 px-4">
+            <div class="max-w-4xl mx-auto space-y-3">
+                <!-- Headline micro-prompt above search bar -->
+                <div class="text-center hidden sm:block">
+                    <h1 class="font-display text-2xl lg:text-3xl font-extrabold tracking-tight text-white drop-shadow-md">
+                        See who’s moving your way. <span class="text-emerald-400">Split the journey.</span>
+                    </h1>
+                </div>
+
+                <!-- Glassmorphic Search Bar -->
+                <div class="glass-bar rounded-2xl p-2.5 sm:p-3">
+                    <form id="heroSearchForm" onsubmit="handleHeroSearch(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <!-- From -->
+                        <div class="sm:col-span-3 relative">
+                            <label for="searchFrom" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5 ml-2">From</label>
+                            <input id="searchFrom" list="cityOptions" type="text" placeholder="e.g. Bengaluru" value="Bengaluru" autocomplete="off"
+                                class="w-full bg-white/[0.04] hover:bg-white/[0.07] focus:bg-slate-900/90 border border-white/[0.08] focus:border-emerald-500/70 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none transition-colors">
+                        </div>
+
+                        <!-- Swap Button -->
+                        <div class="hidden sm:flex sm:col-span-1 justify-center pt-3.5">
+                            <button type="button" onclick="swapSearchCities()" title="Swap From and To"
+                                class="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.08] text-slate-300 hover:text-white transition-all active:rotate-180">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- To -->
+                        <div class="sm:col-span-3 relative">
+                            <label for="searchTo" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5 ml-2">To</label>
+                            <input id="searchTo" list="cityOptions" type="text" placeholder="e.g. Goa" value="Goa" autocomplete="off"
+                                class="w-full bg-white/[0.04] hover:bg-white/[0.07] focus:bg-slate-900/90 border border-white/[0.08] focus:border-emerald-500/70 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none transition-colors">
+                        </div>
+
+                        <!-- When -->
+                        <div class="sm:col-span-3">
+                            <label for="searchWhen" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5 ml-2">When</label>
+                            <select id="searchWhen" class="w-full bg-white/[0.04] hover:bg-white/[0.07] focus:bg-slate-900/90 border border-white/[0.08] focus:border-emerald-500/70 rounded-xl px-3 py-2 text-sm text-white focus:outline-none transition-colors">
+                                <option value="Dec 2026" class="bg-slate-900">Dec 2026 (Next 2 weeks)</option>
+                                <option value="Jan 2027" class="bg-slate-900">Jan 2027 (Flexible)</option>
+                                <option value="This Weekend" class="bg-slate-900">This Weekend</option>
+                            </select>
+                        </div>
+
+                        <!-- Find Routes Button -->
+                        <div class="sm:col-span-2 pt-0.5 sm:pt-3.5">
+                            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                                </svg>
+                                <span>Find Routes</span>
+                            </button>
+                        </div>
+                    </form>
+                    <datalist id="cityOptions">
+                        <option value="Bengaluru"></option>
+                        <option value="Goa"></option>
+                        <option value="Delhi"></option>
+                        <option value="Leh"></option>
+                        <option value="Manali"></option>
+                        <option value="Spiti"></option>
+                        <option value="Mumbai"></option>
+                        <option value="Jaipur"></option>
+                        <option value="Kochi"></option>
+                        <option value="Bali"></option>
+                        <option value="Bangkok"></option>
+                        <option value="London"></option>
+                        <option value="Lisbon"></option>
+                    </datalist>
+                </div>
+
+                <!-- 4 Clickable Quick-Test Route Pills -->
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span class="text-slate-400 font-medium hidden sm:inline">Quick test:</span>
+                    <button onclick="runQuickSearch('Bengaluru', 'Goa')" class="quick-pill px-3.5 py-1.5 rounded-full glass-card hover:border-emerald-500/60 text-slate-200 hover:text-emerald-300 font-medium transition-all active:scale-95">
+                        Bengaluru → Goa
+                    </button>
+                    <button onclick="runQuickSearch('Delhi', 'Leh')" class="quick-pill px-3.5 py-1.5 rounded-full glass-card hover:border-emerald-500/60 text-slate-200 hover:text-emerald-300 font-medium transition-all active:scale-95">
+                        Delhi → Leh
+                    </button>
+                    <button onclick="runQuickSearch('Manali', 'Spiti')" class="quick-pill px-3.5 py-1.5 rounded-full glass-card hover:border-emerald-500/60 text-slate-200 hover:text-emerald-300 font-medium transition-all active:scale-95">
+                        Manali → Spiti
+                    </button>
+                    <button onclick="runQuickSearch('Mumbai', 'Leh')" class="quick-pill px-3.5 py-1.5 rounded-full glass-card hover:border-amber-500/60 text-slate-200 hover:text-amber-300 font-medium transition-all active:scale-95">
+                        Mumbai → Leh <span class="text-[10px] text-slate-400 ml-0.5">(Fallback demo)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE 3-TIER MATCH PREVIEW DRAWER ==================== -->
+    <div id="matchDrawerBackdrop" onclick="closeMatchDrawer()" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] hidden transition-opacity"></div>
+    <aside id="matchDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-[#0A101D] border-l border-white/[0.09] shadow-2xl flex flex-col transition-all duration-300 drawer-closed">
+        <!-- Drawer Header -->
+        <div class="p-5 border-b border-white/[0.07] flex items-center justify-between bg-[#070B14]/90">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">3-Tier Live Match</span>
+                </div>
+                <h2 id="drawerTitle" class="font-display text-lg font-bold text-white mt-0.5">Bengaluru → Goa</h2>
+            </div>
+            <button onclick="closeMatchDrawer()" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Drawer Body (3 Tiers) -->
+        <div id="drawerContent" class="flex-1 overflow-y-auto p-5 space-y-6">
+            <!-- Dynamically injected 3-tier match cards -->
+        </div>
+
+        <!-- Drawer Footer CTA -->
+        <div class="p-4 border-t border-white/[0.07] bg-[#070B14]/90 flex items-center justify-between gap-3">
+            <span class="text-xs text-slate-400">Don't see your exact timing?</span>
+            <button onclick="hostFromDrawer()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-all">
+                + Host This Route
+            </button>
+        </div>
+    </aside>
+
+    <!-- ==================== 3. BELOW-THE-FOLD SECTIONS ==================== -->
+    <main class="flex-1">
+
+        <!-- SECTION A: MOVING THIS WEEK (TRENDING ROUTES) -->
+        <section id="trending" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                    <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Live Departures
+                    </div>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Moving This Week</h2>
+                    <p class="text-sm text-slate-400 mt-1">Verified travelers with open seats ready to split transport, stays, and guides.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="scrollTrending(-340)" aria-label="Scroll left" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/[0.08] text-slate-300 hover:text-white transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                    </button>
+                    <button onclick="scrollTrending(340)" aria-label="Scroll right" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/[0.08] text-slate-300 hover:text-white transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Horizontal Scrollable Card Rail -->
+            <div id="trendingCardsRail" class="flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory no-scrollbar">
+                <!-- Populated dynamically from ROUTES -->
+            </div>
+        </section>
+
+        <!-- SECTION B: HOW VIACO'S 3-TIER MATCH WORKS -->
+        <section class="border-y border-white/[0.06] bg-[#0A101D]/60 py-16 sm:py-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center max-w-2xl mx-auto mb-12">
+                    <span class="text-xs font-semibold uppercase tracking-widest text-slate-400">Zero Dead Ends</span>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">How Viaco’s 3-Tier Match Works</h2>
+                    <p class="text-sm text-slate-400 mt-2.5">Traditional travel apps show "0 results" if nobody matches your exact city. Viaco layers live routes so your journey always connects.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Tier 1: Exact Route -->
+                    <div class="rounded-2xl bg-[#0E1525]/90 border border-emerald-500/25 p-6 relative overflow-hidden group hover:border-emerald-500/50 transition-colors">
+                        <div class="flex items-center justify-between mb-5">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">Tier 1 · Exact Route</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#10B981]"></span>
+                        </div>
+                        <!-- Mini Diagram SVG -->
+                        <div class="h-20 rounded-xl bg-[#070B14] border border-white/[0.06] mb-5 flex items-center justify-center px-4">
+                            <svg class="w-full h-14" viewBox="0 0 240 56" fill="none">
+                                <path d="M28 40 Q120 4 212 40" stroke="#10B981" stroke-width="2.5" stroke-linecap="round"/>
+                                <circle cx="28" cy="40" r="5" fill="#10B981"/>
+                                <circle cx="212" cy="40" r="5" fill="#10B981"/>
+                                <circle cx="120" cy="22" r="4" fill="#FFFFFF"/>
+                                <text x="20" y="53" fill="#94A3B8" font-size="10" font-family="Inter">A</text>
+                                <text x="207" y="53" fill="#94A3B8" font-size="10" font-family="Inter">B</text>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold text-white">Direct A → B Co-Travelers</h3>
+                        <p class="text-sm text-slate-400 mt-2 leading-relaxed">Match with verified travelers doing your exact leg around the same dates to split 4x4 rentals, campervans, fuel, or airport cabs.</p>
+                    </div>
+
+                    <!-- Tier 2: Overlapping Corridor -->
+                    <div class="rounded-2xl bg-[#0E1525]/90 border border-amber-500/25 p-6 relative overflow-hidden group hover:border-amber-500/50 transition-colors">
+                        <div class="flex items-center justify-between mb-5">
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 text-xs font-bold">Tier 2 · Overlapping Corridor</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#F59E0B]"></span>
+                        </div>
+                        <!-- Mini Diagram SVG -->
+                        <div class="h-20 rounded-xl bg-[#070B14] border border-white/[0.06] mb-5 flex items-center justify-center px-4">
+                            <svg class="w-full h-14" viewBox="0 0 240 56" fill="none">
+                                <path d="M18 36 L72 28 L168 28 L222 20" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>
+                                <path d="M72 28 Q120 10 168 28" stroke="#F59E0B" stroke-width="2.5"/>
+                                <circle cx="18" cy="36" r="3.5" fill="#64748B"/>
+                                <circle cx="72" cy="28" r="5" fill="#F59E0B"/>
+                                <circle cx="168" cy="28" r="5" fill="#F59E0B"/>
+                                <circle cx="222" cy="20" r="3.5" fill="#64748B"/>
+                                <text x="68" y="47" fill="#F59E0B" font-size="10" font-weight="600" font-family="Inter">A</text>
+                                <text x="164" y="47" fill="#F59E0B" font-size="10" font-weight="600" font-family="Inter">B</text>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold text-white">Hop Into Longer Multi-Stop Trips</h3>
+                        <p class="text-sm text-slate-400 mt-2 leading-relaxed">Catch open seats on longer overland journeys passing right through your corridor—join just for the segment you need.</p>
+                    </div>
+
+                    <!-- Tier 3: Destination Convergence -->
+                    <div class="rounded-2xl bg-[#0E1525]/90 border border-violet-500/25 p-6 relative overflow-hidden group hover:border-violet-500/50 transition-colors">
+                        <div class="flex items-center justify-between mb-5">
+                            <span class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-400 border border-violet-500/30 text-xs font-bold">Tier 3 · Destination Convergence</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_10px_#8B5CF6]"></span>
+                        </div>
+                        <!-- Mini Diagram SVG -->
+                        <div class="h-20 rounded-xl bg-[#070B14] border border-white/[0.06] mb-5 flex items-center justify-center px-4">
+                            <svg class="w-full h-14" viewBox="0 0 240 56" fill="none">
+                                <path d="M26 16 Q110 8 195 30" stroke="#8B5CF6" stroke-width="2" stroke-opacity="0.7"/>
+                                <path d="M36 44 Q115 48 195 30" stroke="#8B5CF6" stroke-width="2" stroke-opacity="0.7"/>
+                                <path d="M120 12 Q160 14 195 30" stroke="#8B5CF6" stroke-width="2"/>
+                                <circle cx="26" cy="16" r="3.5" fill="#A78BFA"/>
+                                <circle cx="36" cy="44" r="3.5" fill="#A78BFA"/>
+                                <circle cx="120" cy="12" r="3.5" fill="#A78BFA"/>
+                                <circle cx="195" cy="30" r="6" fill="#8B5CF6"/>
+                                <text x="191" y="49" fill="#C4B5FD" font-size="10" font-weight="600" font-family="Inter">B</text>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold text-white">Meet Everyone Landing in B</h3>
+                        <p class="text-sm text-slate-400 mt-2 leading-relaxed">Even if you travel solo, see every traveler converging on your destination from other cities to split local tours, villas, and treks.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION C: BUILT FOR REAL-WORLD TRUST -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-widest text-emerald-400">Safety First</span>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1">Built for Real-World Trust</h2>
+                </div>
+                <p class="text-sm text-slate-400 max-w-md">Designed from day one to eliminate spam, ghosting, and sketchy DMs so solo travelers can share real journeys safely.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Pillar 1 -->
+                <div class="rounded-2xl bg-[#0E1525]/70 border border-white/[0.07] p-6 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+                        </svg>
+                    </div>
+                    <h3 class="font-display text-base font-bold text-white">Verified Government ID &amp; Selfie</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Every host and seat-requester completes a quick liveness selfie matched to government ID before unlocking private route chats.</p>
+                </div>
+
+                <!-- Pillar 2 -->
+                <div class="rounded-2xl bg-[#0E1525]/70 border border-white/[0.07] p-6 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                        </svg>
+                    </div>
+                    <h3 class="font-display text-base font-bold text-white">Live Route Trust Trail</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">No fake star ratings. Vouches can only be left by verified co-travelers who actually completed a logged route leg together.</p>
+                </div>
+
+                <!-- Pillar 3 -->
+                <div class="rounded-2xl bg-[#0E1525]/70 border border-white/[0.07] p-6 space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-violet-500/10 border border-violet-500/25 flex items-center justify-center text-violet-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+                        </svg>
+                    </div>
+                    <h3 class="font-display text-base font-bold text-white">Commitment Deposit Protection</h3>
+                    <p class="text-sm text-slate-400 leading-relaxed">Optional small refundable seat deposits kill last-minute flaking—held safely in escrow until everyone checks in at departure.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== MINIMAL FOOTER ==================== -->
+    <footer class="border-t border-white/[0.06] bg-[#04070E] py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span class="font-display font-bold text-white">Viaco</span>
+                <span class="text-slate-600">·</span>
+                <span class="text-xs text-slate-400">Travel together, live on the map.</span>
+            </div>
+            <div class="text-xs text-slate-500">
+                © 2026 Viaco Interactive Prototype · Privacy-fuzzed city corridors
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL 1: HOST A ROUTE ==================== -->
+    <div id="hostModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#0E1525] border border-white/[0.1] rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h3 class="font-display text-lg font-bold text-white">Host a Live Route</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Publish your leg to the radar and split costs with verified travelers.</p>
+                </div>
+                <button onclick="closeHostModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="hostRouteForm" onsubmit="handleHostSubmit(event)" class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">From City</label>
+                        <select id="hostFrom" required class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                            <option value="Bengaluru">Bengaluru</option>
+                            <option value="Delhi">Delhi</option>
+                            <option value="Manali">Manali</option>
+                            <option value="Mumbai">Mumbai</option>
+                            <option value="Jaipur">Jaipur</option>
+                            <option value="Kochi">Kochi</option>
+                            <option value="London">London</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">To City</label>
+                        <select id="hostTo" required class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                            <option value="Goa">Goa</option>
+                            <option value="Leh">Leh</option>
+                            <option value="Spiti">Spiti</option>
+                            <option value="Bali">Bali</option>
+                            <option value="Bangkok">Bangkok</option>
+                            <option value="Lisbon">Lisbon</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Departure Date</label>
+                        <input id="hostDate" type="date" required value="2026-12-08" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none [color-scheme:dark]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Travel Mode</label>
+                        <select id="hostMode" required class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                            <option value="4x4 Road Trip">4x4 Road Trip</option>
+                            <option value="Campervan">Campervan</option>
+                            <option value="Trek">Trek</option>
+                            <option value="Bike Trip">Bike Trip</option>
+                            <option value="Train + Stay">Train + Stay</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Open Seats</label>
+                        <input id="hostSeats" type="number" min="1" max="8" required value="2" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Est. Split / Seat</label>
+                        <input id="hostCost" type="text" required placeholder="e.g. ₹2,200/seat" value="₹1,800/seat" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Trip Notes &amp; Pace</label>
+                    <textarea id="hostNote" rows="2" required class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">Leaving early morning, splitting fuel and highway tolls equally. Good music and photo stops welcome!</textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeHostModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/[0.06] transition-colors">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all">
+                        Publish Live on Radar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: TRIP DETAILS / REQUEST TO JOIN ==================== -->
+    <div id="tripDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#0E1525] border border-white/[0.1] rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+            <div id="tripDetailBody">
+                <!-- Dynamically populated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 3: LOG IN ==================== -->
+    <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#0E1525] border border-white/[0.1] rounded-2xl max-w-sm w-full p-6 shadow-2xl relative">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display text-lg font-bold text-white">Sign in to Viaco</h3>
+                <button onclick="closeLoginModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-5">Browse routes freely anytime. Sign in to verify your ID, request seats, or host your own route.</p>
+            <form onsubmit="handleLoginSubmit(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Email Address</label>
+                    <input id="loginEmail" type="email" required placeholder="you@example.com" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-all">
+                    Continue with Magic Link
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="glass-card rounded-full px-5 py-2.5 shadow-2xl flex items-center gap-2.5 border-emerald-500/40">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastText" class="text-xs sm:text-sm font-medium text-white">Done</span>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION SCRIPT & RADAR CANVAS ENGINE ==================== -->
+    <script>
+        // ------------------------------------------------------------------
+        // 1. GEOGRAPHIC HUB COORDINATES & DOTTED MAP SILHOUETTE
+        // ------------------------------------------------------------------
+        const CITIES = {
+            'Bengaluru': { lat: 12.97, lng: 77.59, region: 'asia' },
+            'Goa':       { lat: 15.30, lng: 74.12, region: 'asia' },
+            'Delhi':     { lat: 28.61, lng: 77.21, region: 'asia' },
+            'Leh':       { lat: 34.15, lng: 77.58, region: 'asia' },
+            'Manali':    { lat: 32.24, lng: 77.19, region: 'asia' },
+            'Spiti':     { lat: 32.25, lng: 78.03, region: 'asia' },
+            'Mumbai':    { lat: 19.08, lng: 72.88, region: 'asia' },
+            'Jaipur':    { lat: 26.91, lng: 75.79, region: 'asia' },
+            'Kochi':     { lat: 9.93,  lng: 76.26, region: 'asia' },
+            'Hampi':     { lat: 15.34, lng: 76.46, region: 'asia' },
+            'Bali':      { lat: -8.34, lng: 115.09, region: 'asia' },
+            'Bangkok':   { lat: 13.76, lng: 100.50, region: 'asia' },
+            'Dubai':     { lat: 25.20, lng: 55.27, region: 'asia' },
+            'London':    { lat: 51.51, lng: -0.13, region: 'global' },
+            'Lisbon':    { lat: 38.72, lng: -9.14, region: 'global' },
+            'Paris':     { lat: 48.86, lng: 2.35,  region: 'global' },
+            'Madrid':    { lat: 40.42, lng: -3.70, region: 'global' },
+            'Berlin':    { lat: 52.52, lng: 13.40, region: 'global' }
+        };
+
+        // Simplified landmass polygons (lat, lng) for subtle radar dotted silhouette
+        const LAND_POLYGONS = [
+            // India & Subcontinent
+            [[35,74],[34,78],[30,81],[27,88],[22,89],[16,81],[8,77],[15,74],[22,69],[28,70],[35,74]],
+            // SE Asia / Thailand / Vietnam
+            [[22,96],[21,106],[12,109],[8,105],[13,100],[7,99],[16,96],[22,96]],
+            // Indonesia / Bali band
+            [[-6,105],[-8,116],[-9,115],[-7,106],[-6,105]],
+            // Arabian Peninsula
+            [[30,48],[24,56],[16,52],[13,44],[21,39],[30,35],[30,48]],
+            // Europe
+            [[36,-9],[43,-9],[48,-4],[51,2],[54,9],[52,15],[45,14],[41,2],[36,-5],[36,-9]],
+            // UK
+            [[50,-5],[58,-5],[57,-2],[51,1],[50,-5]]
+        ];
+
+        // ------------------------------------------------------------------
+        // 2. ROUTE DATASET
+        // ------------------------------------------------------------------
+        let ROUTES = [
+            {
+                id: 'v1', trending: true,
+                from: 'Delhi', to: 'Leh', stops: ['Delhi', 'Manali', 'Leh'],
+                mode: '4x4 Road Trip', date: 'Dec 10–14', seats: 2, totalSeats: 4, cost: '₹3,200/seat',
+                costBreakdown: '4x4 Scorpio rental + fuel + driver allowance split 4 ways',
+                host: 'Aarav Mehta', initials: 'AM', avatarBg: 'bg-emerald-500/20 text-emerald-300',
+                verified: true, vouches: 14, completedRoutes: ['Manali → Spiti', 'Jaipur → Jaisalmer'],
+                note: 'Booked a 4x4 Scorpio with roof carrier & snow chains. Leaving 5 AM sharp from Majnu-ka-Tilla.'
+            },
+            {
+                id: 'v2', trending: true,
+                from: 'Bengaluru', to: 'Goa', stops: ['Bengaluru', 'Goa'],
+                mode: 'Campervan', date: 'Dec 6–9', seats: 2, totalSeats: 4, cost: '₹1,650/seat',
+                costBreakdown: 'Fuel + highway tolls + campsite parking split equally',
+                host: 'Vikram Rao', initials: 'VR', avatarBg: 'bg-teal-500/20 text-teal-300',
+                verified: true, vouches: 19, completedRoutes: ['Bengaluru → Gokarna', 'Kochi → Varkala'],
+                note: 'Converted campervan leaving Indiranagar Friday 5:30 AM. Surfboards on the roof, coffee gear inside.'
+            },
+            {
+                id: 'v3', trending: true,
+                from: 'Manali', to: 'Spiti', stops: ['Manali', 'Spiti'],
+                mode: '4x4 Road Trip', date: 'Dec 11–16', seats: 1, totalSeats: 4, cost: '₹2,800/seat',
+                costBreakdown: 'Local Spiti Bolero 4x4 + homestay coordination',
+                host: 'Rhea Kapoor', initials: 'RK', avatarBg: 'bg-cyan-500/20 text-cyan-300',
+                verified: true, vouches: 12, completedRoutes: ['Delhi → Kasol', 'Leh → Hanle'],
+                note: 'Winter Spiti expedition via Shimla/Kaza side if Kunzum is closed. Slow pace for landscape photography.'
+            },
+            {
+                id: 'v4', trending: true,
+                from: 'Bengaluru', to: 'Goa', stops: ['Bengaluru', 'Hampi', 'Goa'],
+                mode: 'Bike Trip', date: 'Dec 7–11', seats: 3, totalSeats: 5, cost: '₹1,200/seat',
+                costBreakdown: 'Shared backup luggage car + homestay split in Hampi',
+                host: 'Kabir Sen', initials: 'KS', avatarBg: 'bg-amber-500/20 text-amber-300',
+                verified: true, vouches: 21, completedRoutes: ['Pune → Goa', 'Manali → Leh'],
+                note: '2-day bouldering stop in Hampi before rolling down to South Goa. Join with your own bike or pillion.'
+            },
+            {
+                id: 'v5', trending: true,
+                from: 'Kochi', to: 'Goa', stops: ['Kochi', 'Goa'],
+                mode: 'Train + Stay', date: 'Dec 8–12', seats: 2, totalSeats: 4, cost: '₹2,200/seat',
+                costBreakdown: '3AC train berth + shared 3BHK villa in Vagator with fiber WiFi',
+                host: 'Meera Iyer', initials: 'MI', avatarBg: 'bg-violet-500/20 text-violet-300',
+                verified: true, vouches: 9, completedRoutes: ['Bengaluru → Coorg', 'Kochi → Munnar'],
+                note: 'Remote-work friendly week in North Goa. Taking the overnight Konkan train together.'
+            },
+            // Additional routes for rich 3-tier matching & global radar
+            {
+                id: 'v6', trending: false,
+                from: 'Jaipur', to: 'Leh', stops: ['Jaipur', 'Delhi', 'Manali', 'Spiti', 'Leh'],
+                mode: 'Campervan', date: 'Dec 9–17', seats: 2, totalSeats: 4, cost: '₹2,100/leg',
+                costBreakdown: 'Per-leg fuel & driver split',
+                host: 'Rohan & Maya', initials: 'RM', avatarBg: 'bg-amber-500/20 text-amber-300',
+                verified: true, vouches: 17, completedRoutes: ['Mumbai → Goa', 'Delhi → Rishikesh'],
+                note: 'Overland winter loop! Hop in from Delhi, Manali, or Spiti all the way up to Leh.'
+            },
+            {
+                id: 'v7', trending: false,
+                from: 'Mumbai', to: 'Spiti', stops: ['Mumbai', 'Jaipur', 'Delhi', 'Manali', 'Spiti'],
+                mode: '4x4 Road Trip', date: 'Dec 10–18', seats: 2, totalSeats: 4, cost: '₹2,600/leg',
+                costBreakdown: 'Thar 4x4 fuel + tolls split by segment',
+                host: 'Siddharth N.', initials: 'SN', avatarBg: 'bg-orange-500/20 text-orange-300',
+                verified: true, vouches: 11, completedRoutes: ['Mumbai → Hampi', 'Leh → Nubra'],
+                note: 'Driving north from Mumbai. Happy to pick up co-travelers in Delhi or Manali heading to Spiti or Leh.'
+            },
+            {
+                id: 'v8', trending: false,
+                from: 'Bengaluru', to: 'Leh', stops: ['Bengaluru', 'Leh'],
+                mode: 'Trek', date: 'Dec 12–17', seats: 3, totalSeats: 5, cost: '₹1,900/day',
+                costBreakdown: 'Local guide + heated Innova + Nubra permits',
+                host: 'Priya Nair', initials: 'PN', avatarBg: 'bg-violet-500/20 text-violet-300',
+                verified: true, vouches: 8, completedRoutes: ['Kochi → Wayanad', 'Manali → Hampta'],
+                note: 'Flying into Leh from Bengaluru. Looking for buddies arriving around Dec 12 to split local jeep & trek guide.'
+            },
+            {
+                id: 'v9', trending: false,
+                from: 'Dubai', to: 'Goa', stops: ['Dubai', 'Goa'],
+                mode: 'Train + Stay', date: 'Dec 8–14', seats: 2, totalSeats: 4, cost: '₹1,950/night',
+                costBreakdown: 'Boutique villa near Anjuna split 4 ways',
+                host: 'Chloe Bennett', initials: 'CB', avatarBg: 'bg-purple-500/20 text-purple-300',
+                verified: true, vouches: 16, completedRoutes: ['London → Lisbon', 'Bangkok → Bali'],
+                note: 'Landing in Goa from Dubai for a workation. Looking for 2 verified nomads to share the villa & scooters.'
+            },
+            {
+                id: 'v10', trending: false,
+                from: 'Bangkok', to: 'Bali', stops: ['Bangkok', 'Bali'],
+                mode: 'Campervan', date: 'Dec 14–20', seats: 2, totalSeats: 4, cost: '₹3,400/seat',
+                costBreakdown: 'Uluwatu to Amed coastal surf van + villa split',
+                host: 'Daniel Tan', initials: 'DT', avatarBg: 'bg-emerald-500/20 text-emerald-300',
+                verified: true, vouches: 15, completedRoutes: ['Bangkok → Chiang Mai', 'Bali → Lombok'],
+                note: 'Surf & dive loop around Bali. Join from Bangkok or meet directly at Canggu!'
+            },
+            {
+                id: 'v11', trending: false,
+                from: 'London', to: 'Lisbon', stops: ['London', 'Paris', 'Madrid', 'Lisbon'],
+                mode: 'Campervan', date: 'Dec 11–16', seats: 2, totalSeats: 4, cost: '€45/leg',
+                costBreakdown: 'Sprinter van diesel + ferry + campsites split',
+                host: 'Oliver Grant', initials: 'OG', avatarBg: 'bg-emerald-500/20 text-emerald-300',
+                verified: true, vouches: 23, completedRoutes: ['London → Edinburgh', 'Paris → Chamonix'],
+                note: 'Driving my converted Sprinter van down to Ericeira for winter swells. Join any leg!'
+            },
+            {
+                id: 'v12', trending: false,
+                from: 'Berlin', to: 'Lisbon', stops: ['Berlin', 'Lisbon'],
+                mode: 'Train + Stay', date: 'Dec 12–18', seats: 3, totalSeats: 5, cost: '€38/day',
+                costBreakdown: 'Sintra day-trip car rental + Bairro Alto loft split',
+                host: 'Hannah Weber', initials: 'HW', avatarBg: 'bg-violet-500/20 text-violet-300',
+                verified: true, vouches: 11, completedRoutes: ['Berlin → Prague', 'Madrid → Seville'],
+                note: 'Arriving in Lisbon from Berlin. Organizing a sunrise Sintra & Cabo da Roca coastal drive.'
+            }
+        ];
+
+        // App State
+        let mapRegion = 'asia'; // 'asia' | 'global'
+        let activeSearch = null; // { from, to, tiers: { exact, overlap, destination } }
+        let hoveredRouteId = null;
+        let requestedRouteIds = new Set();
+        let activeSeatsTotal = 94;
+        let activeRoutesTotal = 38;
+
+        // Canvas Hit-Test Cache
+        let renderedArcs = [];
+        let animTime = 0;
+
+        // ------------------------------------------------------------------
+        // 3. THREE-TIER MATCHING ENGINE
+        // ------------------------------------------------------------------
+        function computeThreeTierMatches(fromCity, toCity) {
+            const fromNorm = fromCity.trim().toLowerCase();
+            const toNorm = toCity.trim().toLowerCase();
+
+            const exact = [];
+            const overlap = [];
+            const destination = [];
+
+            ROUTES.forEach(r => {
+                const rFrom = r.from.toLowerCase();
+                const rTo = r.to.toLowerCase();
+                const stopsLower = r.stops.map(s => s.toLowerCase());
+                const idxFrom = stopsLower.indexOf(fromNorm);
+                const idxTo = stopsLower.indexOf(toNorm);
+
+                if (rFrom === fromNorm && rTo === toNorm && r.stops.length <= 2) {
+                    exact.push(r);
+                } else if (idxFrom !== -1 && idxTo !== -1 && idxFrom < idxTo) {
+                    overlap.push(r);
+                } else if (r.stops.length > 2 && idxTo !== -1 && rFrom !== fromNorm) {
+                    overlap.push(r);
+                } else if (rTo === toNorm && rFrom !== fromNorm) {
+                    destination.push(r);
+                }
+            });
+
+            return { exact, overlap, destination };
+        }
+
+        function getRouteTierForActiveSearch(routeId) {
+            if (!activeSearch) return 'default';
+            if (activeSearch.tiers.exact.some(r => r.id === routeId)) return 'exact';
+            if (activeSearch.tiers.overlap.some(r => r.id === routeId)) return 'overlap';
+            if (activeSearch.tiers.destination.some(r => r.id === routeId)) return 'destination';
+            return 'dimmed';
+        }
+
+        // ------------------------------------------------------------------
+        // 4. SEARCH & 3-TIER DRAWER UI
+        // ------------------------------------------------------------------
+        function handleHeroSearch(e) {
+            e.preventDefault();
+            const from = document.getElementById('searchFrom').value.trim();
+            const to = document.getElementById('searchTo').value.trim();
+            if (!from || !to) {
+                showToast('Please enter both From and To cities');
+                return;
+            }
+            executeSearch(from, to);
+        }
+
+        function runQuickSearch(from, to) {
+            document.getElementById('searchFrom').value = from;
+            document.getElementById('searchTo').value = to;
+            executeSearch(from, to);
+        }
+
+        function executeSearch(from, to) {
+            // Auto-switch region if searching European hubs
+            const isEuro = ['london', 'lisbon', 'paris', 'madrid', 'berlin'].includes(from.toLowerCase()) ||
+                           ['london', 'lisbon', 'paris', 'madrid', 'berlin'].includes(to.toLowerCase());
+            setMapRegion(isEuro ? 'global' : 'asia');
+
+            const tiers = computeThreeTierMatches(from, to);
+            activeSearch = { from, to, tiers };
+
+            document.getElementById('clearFocusBtn').classList.remove('hidden');
+            renderMatchDrawer();
+            openMatchDrawer();
+        }
+
+        function resetSearchHighlight(e) {
+            if (e) e.preventDefault();
+            activeSearch = null;
+            document.getElementById('clearFocusBtn').classList.add('hidden');
+            closeMatchDrawer();
+        }
+
+        function swapSearchCities() {
+            const fromEl = document.getElementById('searchFrom');
+            const toEl = document.getElementById('searchTo');
+            const tmp = fromEl.value;
+            fromEl.value = toEl.value;
+            toEl.value = tmp;
+        }
+
+        function openMatchDrawer() {
+            document.getElementById('matchDrawerBackdrop').classList.remove('hidden');
+            const drawer = document.getElementById('matchDrawer');
+            drawer.classList.remove('drawer-closed');
+            drawer.classList.add('drawer-open');
+        }
+
+        function closeMatchDrawer() {
+            document.getElementById('matchDrawerBackdrop').classList.add('hidden');
+            const drawer = document.getElementById('matchDrawer');
+            drawer.classList.add('drawer-closed');
+            drawer.classList.remove('drawer-open');
+        }
+
+        function hostFromDrawer() {
+            const from = activeSearch ? activeSearch.from : 'Bengaluru';
+            const to = activeSearch ? activeSearch.to : 'Goa';
+            closeMatchDrawer();
+            openHostModal(from, to);
+        }
+
+        function renderMatchDrawer() {
+            if (!activeSearch) return;
+            const { from, to, tiers } = activeSearch;
+            document.getElementById('drawerTitle').textContent = `${from} → ${to}`;
+
+            const container = document.getElementById('drawerContent');
+            let html = '';
+
+            // --- Tier 1: Exact ---
+            html += `
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">Tier 1 · Exact Route</h3>
+                        </div>
+                        <span class="text-xs font-bold text-slate-300">${tiers.exact.length} found</span>
+                    </div>
+            `;
+            if (tiers.exact.length === 0) {
+                html += `
+                    <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-4 text-center space-y-2">
+                        <p class="text-xs font-semibold text-white">No exact ${from} → ${to} route yet</p>
+                        <p class="text-[11px] text-slate-400">Viaco automatically pulled <strong class="text-amber-400">${tiers.overlap.length} overlapping</strong> &amp; <strong class="text-violet-400">${tiers.destination.length} destination</strong> matches below.</p>
+                        <button onclick="hostFromDrawer()" class="mt-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-colors">
+                            + Be the first to host ${from} → ${to}
+                        </button>
+                    </div>
+                `;
+            } else {
+                html += tiers.exact.map(r => buildDrawerCard(r, 'emerald')).join('');
+            }
+            html += `</div>`;
+
+            // --- Tier 2: Overlapping ---
+            html += `
+                <div class="space-y-2.5 pt-2 border-t border-white/[0.06]">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#F59E0B]"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Tier 2 · Overlapping Corridor</h3>
+                        </div>
+                        <span class="text-xs font-bold text-slate-300">${tiers.overlap.length} found</span>
+                    </div>
+            `;
+            if (tiers.overlap.length === 0) {
+                html += `<p class="text-xs text-slate-500 italic">No multi-stop corridors overlapping this leg right now.</p>`;
+            } else {
+                html += tiers.overlap.map(r => buildDrawerCard(r, 'amber')).join('');
+            }
+            html += `</div>`;
+
+            // --- Tier 3: Destination Convergence ---
+            html += `
+                <div class="space-y-2.5 pt-2 border-t border-white/[0.06]">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_#8B5CF6]"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-violet-400">Tier 3 · Destination Convergence</h3>
+                        </div>
+                        <span class="text-xs font-bold text-slate-300">${tiers.destination.length} found</span>
+                    </div>
+            `;
+            if (tiers.destination.length === 0) {
+                html += `<p class="text-xs text-slate-500 italic">No other travelers converging on ${to} yet.</p>`;
+            } else {
+                html += tiers.destination.map(r => buildDrawerCard(r, 'violet')).join('');
+            }
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        function buildDrawerCard(r, colorName) {
+            const borderHover = colorName === 'emerald' ? 'hover:border-emerald-500/50' :
+                                colorName === 'amber'   ? 'hover:border-amber-500/50' : 'hover:border-violet-500/50';
+            const badgeStyle  = colorName === 'emerald' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' :
+                                colorName === 'amber'   ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
+                                                          'bg-violet-500/15 text-violet-300 border-violet-500/30';
+            const stopsTrail = r.stops.length > 2
+                ? `<div class="text-[11px] text-amber-300/90 bg-amber-500/10 rounded-lg px-2.5 py-1 border border-amber-500/20">${r.stops.join(' → ')}</div>`
+                : '';
+
+            return `
+                <div onmouseenter="hoveredRouteId='${r.id}'" onmouseleave="hoveredRouteId=null" onclick="openTripDetailModal('${r.id}')"
+                    class="cursor-pointer rounded-xl bg-[#0E1525] border border-white/[0.08] ${borderHover} p-3.5 space-y-2.5 transition-all">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-full ${r.avatarBg} flex items-center justify-center font-bold text-xs">${r.initials}</div>
+                            <div>
+                                <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                                    ${r.from} → ${r.to}
+                                    <span class="text-[10px] font-semibold text-emerald-400">✓</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400">${r.host} · ${r.vouches} vouches</div>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${badgeStyle}">${r.cost}</span>
+                    </div>
+                    ${stopsTrail}
+                    <div class="flex items-center justify-between text-[11px] text-slate-300">
+                        <span>${r.mode} · ${r.date}</span>
+                        <span class="font-semibold text-white">${r.seats} seat${r.seats > 1 ? 's' : ''} left →</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ------------------------------------------------------------------
+        // 5. TRENDING "MOVING THIS WEEK" RAIL
+        // ------------------------------------------------------------------
+        function renderTrendingRail() {
+            const rail = document.getElementById('trendingCardsRail');
+            const trendingRoutes = ROUTES.filter(r => r.trending).slice(0, 8);
+
+            rail.innerHTML = trendingRoutes.map(r => {
+                const isRequested = requestedRouteIds.has(r.id);
+                return `
+                    <article onmouseenter="hoveredRouteId='${r.id}'" onmouseleave="hoveredRouteId=null"
+                        class="trip-card snap-start shrink-0 w-[300px] sm:w-[325px] rounded-2xl bg-[#0E1525]/95 border border-white/[0.08] hover:border-emerald-500/40 p-5 flex flex-col justify-between gap-4">
+                        <div class="space-y-3.5">
+                            <!-- Top Row: Mode & Date -->
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] font-semibold text-slate-200">${r.mode}</span>
+                                <span class="text-xs font-medium text-slate-400">${r.date}</span>
+                            </div>
+
+                            <!-- Route Header -->
+                            <div>
+                                <h3 class="font-display text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
+                                    <span>${r.from}</span>
+                                    <span class="text-emerald-400 text-sm">→</span>
+                                    <span>${r.to}</span>
+                                </h3>
+                                ${r.stops.length > 2 ? `<p class="text-[11px] text-amber-400/90 mt-0.5">Via ${r.stops.slice(1, -1).join(', ')}</p>` : `<p class="text-[11px] text-slate-500 mt-0.5">Direct overland leg</p>`}
+                            </div>
+
+                            <!-- Cost & Seats Strip -->
+                            <div class="grid grid-cols-2 gap-2 bg-[#070B14] rounded-xl p-2.5 border border-white/[0.05]">
+                                <div>
+                                    <span class="block text-[10px] uppercase tracking-wider text-slate-500">Est. Split</span>
+                                    <span class="text-sm font-bold text-white">${r.cost}</span>
+                                </div>
+                                <div class="border-l border-white/[0.06] pl-2.5">
+                                    <span class="block text-[10px] uppercase tracking-wider text-slate-500">Availability</span>
+                                    <span class="text-sm font-bold text-emerald-400">${r.seats} seat${r.seats > 1 ? 's' : ''} left</span>
+                                </div>
+                            </div>
+
+                            <!-- Host & Trust Trail -->
+                            <div class="flex items-center gap-2.5 pt-1">
+                                <div class="w-9 h-9 rounded-full ${r.avatarBg} border border-white/10 flex items-center justify-center font-bold text-xs shrink-0">
+                                    ${r.initials}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-xs font-semibold text-white truncate">${r.host}</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">ID Verified</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">${r.vouches} verified route vouches</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="openTripDetailModal('${r.id}')"
+                            class="w-full py-2.5 rounded-xl font-semibold text-xs transition-all ${isRequested
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-white/[0.06] hover:bg-emerald-500 text-white hover:text-slate-950 border border-white/[0.08] hover:border-emerald-400'}">
+                            ${isRequested ? 'Seat Requested ✓' : 'View & Join'}
+                        </button>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function scrollTrending(delta) {
+            document.getElementById('trendingCardsRail').scrollBy({ left: delta, behavior: 'smooth' });
+        }
+
+        // ------------------------------------------------------------------
+        // 6. MODALS: HOST A ROUTE, TRIP DETAILS, LOG IN
+        // ------------------------------------------------------------------
+        function openHostModal(prefillFrom, prefillTo) {
+            if (prefillFrom && [...document.getElementById('hostFrom').options].some(o => o.value === prefillFrom)) {
+                document.getElementById('hostFrom').value = prefillFrom;
+            }
+            if (prefillTo && [...document.getElementById('hostTo').options].some(o => o.value === prefillTo)) {
+                document.getElementById('hostTo').value = prefillTo;
+            }
+            const m = document.getElementById('hostModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeHostModal() {
+            const m = document.getElementById('hostModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function handleHostSubmit(e) {
+            e.preventDefault();
+            const from = document.getElementById('hostFrom').value;
+            const to = document.getElementById('hostTo').value;
+            const dateRaw = document.getElementById('hostDate').value;
+            const mode = document.getElementById('hostMode').value;
+            const seats = parseInt(document.getElementById('hostSeats').value, 10) || 2;
+            const cost = document.getElementById('hostCost').value.trim();
+            const note = document.getElementById('hostNote').value.trim();
+
+            if (from === to) {
+                showToast('Please pick two different cities');
+                return;
+            }
+
+            const dateObj = new Date(dateRaw + 'T00:00:00');
+            const formattedDate = isNaN(dateObj.getTime()) ? 'Dec 15' : dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+            const newRoute = {
+                id: 'v_' + Date.now(),
+                trending: true,
+                from, to, stops: [from, to],
+                mode, date: formattedDate, seats, totalSeats: seats + 1, cost,
+                costBreakdown: 'Shared transport & fuel split evenly among confirmed travelers',
+                host: 'You (Host)', initials: 'YO', avatarBg: 'bg-emerald-500/25 text-emerald-200',
+                verified: true, vouches: 1, completedRoutes: ['New Verified Host'],
+                note
+            };
+
+            ROUTES.unshift(newRoute);
+            activeRoutesTotal += 1;
+            activeSeatsTotal += seats;
+            document.getElementById('pulseActiveRoutes').textContent = activeRoutesTotal;
+            document.getElementById('pulseOpenSeats').textContent = activeSeatsTotal;
+
+            closeHostModal();
+            renderTrendingRail();
+            executeSearch(from, to);
+            showToast(`Published ${from} → ${to} live on the radar!`);
+        }
+
+        function openTripDetailModal(routeId) {
+            const r = ROUTES.find(item => item.id === routeId);
+            if (!r) return;
+            const isReq = requestedRouteIds.has(r.id);
+
+            const body = document.getElementById('tripDetailBody');
+            body.innerHTML = `
+                <div class="flex items-start justify-between gap-3 mb-5">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-2">
+                            ${r.mode} · ${r.date}
+                        </span>
+                        <h3 class="font-display text-2xl font-extrabold text-white">${r.from} → ${r.to}</h3>
+                    </div>
+                    <button onclick="closeTripDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Route Stops Stepper -->
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 mb-4">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Planned Route Corridor</span>
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                        ${r.stops.map((s, idx) => `
+                            <span class="px-2.5 py-1 rounded-lg ${idx === 0 || idx === r.stops.length - 1 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-white/[0.05] text-slate-300'}">${s}</span>
+                            ${idx < r.stops.length - 1 ? '<span class="text-slate-600">→</span>' : ''}
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Host Trust Trail -->
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-4 mb-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full ${r.avatarBg} border border-white/10 flex items-center justify-center font-bold text-sm">${r.initials}</div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-bold text-white">${r.host}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ ID Verified</span>
+                                </div>
+                                <p class="text-xs text-slate-400">${r.vouches} vouches from completed co-travelers</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span class="text-slate-500">Recent Trust Trail:</span>
+                        ${r.completedRoutes.map(cr => `<span class="px-2 py-0.5 rounded bg-white/[0.04] text-slate-300 border border-white/[0.06]">✓ ${cr}</span>`).join('')}
+                    </div>
+                </div>
+
+                <!-- Cost Split & Note -->
+                <div class="space-y-3 mb-6">
+                    <div class="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-4 py-3">
+                        <div>
+                            <span class="block text-[11px] font-medium text-emerald-300">Estimated Split Cost</span>
+                            <span class="text-xs text-slate-400">${r.costBreakdown}</span>
+                        </div>
+                        <span class="font-display text-lg font-extrabold text-white shrink-0 ml-3">${r.cost}</span>
+                    </div>
+                    <p class="text-sm text-slate-300 leading-relaxed bg-white/[0.02] rounded-xl p-3.5 border border-white/[0.05]">"${r.note}"</p>
+                </div>
+
+                <!-- Action CTA -->
+                <div class="flex items-center justify-between gap-3">
+                    <div class="text-xs text-slate-400">
+                        <strong class="text-white">${r.seats} of ${r.totalSeats}</strong> seats open · Escrow protected
+                    </div>
+                    <button onclick="toggleSeatRequest('${r.id}')"
+                        class="px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${isReq
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40'
+                            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25'}">
+                        ${isReq ? 'Seat Requested ✓ (Withdraw)' : 'Request Seat'}
+                    </button>
+                </div>
+            `;
+
+            const m = document.getElementById('tripDetailModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function closeTripDetailModal() {
+            const m = document.getElementById('tripDetailModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function toggleSeatRequest(routeId) {
+            if (requestedRouteIds.has(routeId)) {
+                requestedRouteIds.delete(routeId);
+                showToast('Seat request withdrawn');
+            } else {
+                requestedRouteIds.add(routeId);
+                showToast('Seat requested! Host has been notified.');
+            }
+            openTripDetailModal(routeId); // refresh button state
+            renderTrendingRail();
+            if (activeSearch) renderMatchDrawer();
+        }
+
+        function openLoginModal() {
+            const m = document.getElementById('loginModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeLoginModal() {
+            const m = document.getElementById('loginModal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+        function handleLoginSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            closeLoginModal();
+            document.getElementById('loginNavBtn').textContent = email.split('@')[0];
+            showToast(`Magic link sent to ${email} — signed in for demo!`);
+        }
+
+        // Toast Helper
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            el.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('translate-y-24', 'opacity-0'), 2800);
+        }
+
+        // ------------------------------------------------------------------
+        // 7. FLIGHTRADAR24-STYLE INTERACTIVE CANVAS ENGINE
+        // ------------------------------------------------------------------
+        const canvas = document.getElementById('radarCanvas');
+        const ctx = canvas.getContext('2d');
+        const tooltipEl = document.getElementById('mapTooltip');
+
+        function setMapRegion(region) {
+            mapRegion = region;
+            const asiaBtn = document.getElementById('regionBtn-asia');
+            const globalBtn = document.getElementById('regionBtn-global');
+            if (region === 'asia') {
+                asiaBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
+                globalBtn.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
+            } else {
+                globalBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
+                asiaBtn.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function getBounds() {
+            if (mapRegion === 'global') {
+                return { minLat: -14, maxLat: 60, minLng: -18, maxLng: 122 };
+            }
+            // High-density India & SE Asia corridor focus
+            return { minLat: -11, maxLat: 39, minLng: 52, maxLng: 118 };
+        }
+
+        function project(lat, lng, w, h, bounds) {
+            const padTop = 64;
+            const padBottom = 185; // Keep arcs comfortably above floating search bar
+            const usableH = Math.max(180, h - padTop - padBottom);
+            const x = ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * w;
+            const y = padTop + (1 - (lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * usableH;
+            return { x, y };
+        }
+
+        // Quadratic Bezier point helper
+        function quadPoint(p1, cp, p2, t) {
+            const inv = 1 - t;
+            return {
+                x: inv * inv * p1.x + 2 * inv * t * cp.x + t * t * p2.x,
+                y: inv * inv * p1.y + 2 * inv * t * cp.y + t * t * p2.y
+            };
+        }
+
+        function drawRadarFrame() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            const bounds = getBounds();
+
+            // 1. Deep Obsidian Background
+            ctx.fillStyle = '#04070E';
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. Subtle Dotted Radar Grid
+            ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
+            const step = 36;
+            for (let gx = 18; gx < w; gx += step) {
+                for (let gy = 18; gy < h; gy += step) {
+                    ctx.fillRect(gx, gy, 1.5, 1.5);
+                }
+            }
+
+            // 3. Subtle Landmass Silhouettes
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.24)';
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.28)';
+            ctx.lineWidth = 1;
+            LAND_POLYGONS.forEach(poly => {
+                ctx.beginPath();
+                poly.forEach((pt, idx) => {
+                    const p = project(pt[0], pt[1], w, h, bounds);
+                    if (idx === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // 4. Radar Concentric Rings & Expanding Pulse (centered on focus hub)
+            const centerCity = (activeSearch && CITIES[activeSearch.to]) ? CITIES[activeSearch.to] : CITIES['Bengaluru'];
+            const cpHub = project(centerCity.lat, centerCity.lng, w, h, bounds);
+            [70, 150, 250, 370].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(cpHub.x, cpHub.y, r, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(16, 185, 129, 0.06)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            });
+            const pulseR = (animTime * 85) % 280;
+            ctx.beginPath();
+            ctx.arc(cpHub.x, cpHub.y, pulseR, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(16, 185, 129, ${Math.max(0, 0.2 - pulseR / 1400)})`;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+
+            // 5. Render Route Arcs & Moving Beacons
+            renderedArcs = [];
+            const visibleCityNames = new Set();
+
+            ROUTES.forEach((route, idx) => {
+                // Skip European-only routes when zoomed into Asia
+                const startCoord = CITIES[route.from];
+                const endCoord = CITIES[route.to];
+                if (!startCoord || !endCoord) return;
+                if (mapRegion === 'asia' && startCoord.region === 'global' && endCoord.region === 'global') return;
+
+                const tier = getRouteTierForActiveSearch(route.id);
+                const isHovered = (hoveredRouteId === route.id);
+
+                let color = '#10B981';
+                if (tier === 'overlap') color = '#F59E0B';
+                else if (tier === 'destination') color = '#8B5CF6';
+                else if (tier === 'default') {
+                    // Subtle color variety on default idle radar
+                    color = route.stops.length > 2 ? '#F59E0B' : (idx % 3 === 2 ? '#8B5CF6' : '#10B981');
+                }
+
+                const alpha = isHovered ? 1.0 : (tier === 'dimmed' ? 0.14 : (tier === 'default' ? 0.55 : 0.88));
+                const lineWidth = isHovered ? 3.4 : (tier === 'dimmed' ? 1.1 : (tier === 'default' ? 1.8 : 2.5));
+
+                // Draw each leg of stops
+                for (let s = 0; s < route.stops.length - 1; s++) {
+                    const c1 = CITIES[route.stops[s]];
+                    const c2 = CITIES[route.stops[s + 1]];
+                    if (!c1 || !c2) continue;
+
+                    visibleCityNames.add(route.stops[s]);
+                    visibleCityNames.add(route.stops[s + 1]);
+
+                    const p1 = project(c1.lat, c1.lng, w, h, bounds);
+                    const p2 = project(c2.lat, c2.lng, w, h, bounds);
+
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const dist = Math.hypot(dx, dy);
+                    const cp = {
+                        x: (p1.x + p2.x) / 2 - dy * 0.2,
+                        y: (p1.y + p2.y) / 2 + dx * 0.2 - Math.min(48, dist * 0.16)
+                    };
+
+                    // Store for hover/click hit-testing
+                    renderedArcs.push({ route, p1, cp, p2, color, tier });
+
+                    // Arc Path
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.quadraticCurveTo(cp.x, cp.y, p2.x, p2.y);
+                    ctx.strokeStyle = color;
+                    ctx.globalAlpha = alpha;
+                    ctx.lineWidth = lineWidth;
+                    if (isHovered || tier === 'exact') {
+                        ctx.shadowColor = color;
+                        ctx.shadowBlur = isHovered ? 16 : 8;
+                    }
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                    ctx.globalAlpha = 1;
+
+                    // Animated Moving Traveler Beacon
+                    if (tier !== 'dimmed') {
+                        const speed = 0.16 + (idx % 4) * 0.03;
+                        const t = (animTime * speed + idx * 0.27 + s * 0.21) % 1;
+                        const bp = quadPoint(p1, cp, p2, t);
+
+                        ctx.beginPath();
+                        ctx.arc(bp.x, bp.y, isHovered ? 5 : 3.2, 0, Math.PI * 2);
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.shadowColor = color;
+                        ctx.shadowBlur = 12;
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+
+                        ctx.beginPath();
+                        ctx.arc(bp.x, bp.y, isHovered ? 9.5 : 6, 0, Math.PI * 2);
+                        ctx.strokeStyle = color;
+                        ctx.globalAlpha = 0.55;
+                        ctx.lineWidth = 1.4;
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+            });
+
+            // 6. Render Pulsing City Nodes & Crisp Labels
+            visibleCityNames.forEach(name => {
+                const c = CITIES[name];
+                if (!c) return;
+                const p = project(c.lat, c.lng, w, h, bounds);
+                const isTarget = activeSearch && (name.toLowerCase() === activeSearch.from.toLowerCase() || name.toLowerCase() === activeSearch.to.toLowerCase());
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, isTarget ? 5 : 3.2, 0, Math.PI * 2);
+                ctx.fillStyle = isTarget ? '#10B981' : '#94A3B8';
+                ctx.shadowColor = isTarget ? '#10B981' : 'transparent';
+                ctx.shadowBlur = isTarget ? 12 : 0;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.font = isTarget ? '700 12px Inter, sans-serif' : '500 11px Inter, sans-serif';
+                ctx.fillStyle = isTarget ? '#FFFFFF' : 'rgba(203, 213, 225, 0.78)';
+                ctx.fillText(name, p.x + 8, p.y + 4);
+            });
+
+            animTime += 0.016;
+            requestAnimationFrame(drawRadarFrame);
+        }
+
+        // Hit-test pointer against rendered Bezier arcs
+        function findArcAtPoint(mx, my) {
+            let closest = null;
+            let minDist = 15; // px hit tolerance
+
+            for (let i = renderedArcs.length - 1; i >= 0; i--) {
+                const arc = renderedArcs[i];
+                for (let step = 0; step <= 16; step++) {
+                    const pt = quadPoint(arc.p1, arc.cp, arc.p2, step / 16);
+                    const d = Math.hypot(mx - pt.x, my - pt.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        closest = arc;
+                    }
+                }
+            }
+            return closest;
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const hit = findArcAtPoint(mx, my);
+
+            if (hit) {
+                hoveredRouteId = hit.route.id;
+                canvas.style.cursor = 'pointer';
+                // Update tooltip
+                document.getElementById('ttRoute').textContent = `${hit.route.from} → ${hit.route.to}`;
+                document.getElementById('ttMeta').textContent = `${hit.route.mode} · ${hit.route.seats} seat${hit.route.seats > 1 ? 's' : ''} left · ${hit.route.cost}`;
+                const badge = document.getElementById('ttTierBadge');
+                badge.textContent = hit.tier === 'exact' ? 'Exact' : (hit.tier === 'overlap' ? 'Overlap' : (hit.tier === 'destination' ? 'Destination' : 'Live'));
+                tooltipEl.style.left = Math.min(window.innerWidth - 285, e.clientX + 16) + 'px';
+                tooltipEl.style.top = Math.max(72, e.clientY - 24) + 'px';
+                tooltipEl.classList.remove('hidden');
+            } else {
+                hoveredRouteId = null;
+                canvas.style.cursor = 'default';
+                tooltipEl.classList.add('hidden');
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            hoveredRouteId = null;
+            tooltipEl.classList.add('hidden');
+        });
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const hit = findArcAtPoint(e.clientX - rect.left, e.clientY - rect.top);
+            if (hit) {
+                tooltipEl.classList.add('hidden');
+                openTripDetailModal(hit.route.id);
+            }
+        });
+
+        // ------------------------------------------------------------------
+        // 8. INITIALIZATION
+        // ------------------------------------------------------------------
+        window.onload = function () {
+            resizeCanvas();
+            renderTrendingRail();
+            drawRadarFrame();
+        };
+    </script>
+</body>
+</html>
