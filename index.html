@@ -410,58 +410,30 @@
         </div>
 
         <!-- Top-Right Region Toggle & Active Filter Indicator -->
-        <div class="absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]">
-            <div class="flex flex-wrap items-center justify-end gap-2">
-                <div class="glass-card rounded-xl p-1 flex flex-wrap items-center gap-1 text-xs font-medium">
-                    <button onclick="setMapRegion('continent')" id="regionBtn-continent" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all">
-                        Continent View
-                    </button>
+        <div class="absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex flex-wrap items-center justify-end gap-2 max-w-[calc(100vw-2rem)]">
+            <div class="glass-card rounded-xl p-1 flex items-center gap-1 text-xs font-medium">
+                <button onclick="setMapRegion('continent')" id="regionBtn-continent" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all">
+                    Continent View
+                </button>
 
-                    <!-- Multi-Select Continent Dropdown (Visible ONLY in Continent View) -->
-                    <div id="continentMultiWrapper" class="relative">
-                        <button type="button" id="continentMultiTrigger" onclick="toggleContinentDropdown(event)"
-                            aria-haspopup="listbox" aria-expanded="false"
-                            class="inline-flex items-center gap-1.5 bg-[#070B14]/90 hover:bg-[#0E1525] text-emerald-200 border border-emerald-500/30 hover:border-emerald-400/60 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all max-w-[220px] sm:max-w-[300px]">
-                            <span id="continentMultiLabel" class="truncate">Asia</span>
-                            <svg id="continentMultiChevron" class="w-3.5 h-3.5 text-emerald-400 shrink-0 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
-                            </svg>
-                        </button>
+                <!-- Single-Select Continent Selector (Visible ONLY in Continent View) -->
+                <select id="continentSelect" onchange="setMapContinent(this.value)" aria-label="Select continent"
+                    class="bg-[#070B14]/90 hover:bg-[#0E1525] text-emerald-200 border border-emerald-500/30 focus:border-emerald-400 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none transition-all cursor-pointer">
+                    <option value="asia">Asia</option>
+                    <option value="europe">Europe</option>
+                    <option value="north-america">North America</option>
+                    <option value="south-america">South America</option>
+                    <option value="africa">Africa</option>
+                    <option value="oceania">Oceania</option>
+                </select>
 
-                        <!-- Continent Checkboxes Popover -->
-                        <div id="continentDropdown" onclick="event.stopPropagation()"
-                            class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-[#0A101D]/98 backdrop-blur-2xl border border-white/[0.12] shadow-2xl p-2 z-30 space-y-1">
-                            <div class="px-2 py-1 flex items-center justify-between border-b border-white/[0.07] mb-1">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Select Continents</span>
-                                <span id="continentSelectedCount" class="text-[10px] font-semibold text-emerald-400">1 selected</span>
-                            </div>
-                            <div id="continentOptionsList" class="space-y-1">
-                                <!-- Dynamically rendered continent checkboxes -->
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Clear Filter Option (ONLY visible when mode is set to Continent View) -->
-                    <button type="button" id="clearContinentFilterBtn" onclick="clearContinentFilters()"
-                        title="Clear selected continent filters"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-red-500/20 text-slate-200 hover:text-red-300 border border-white/[0.12] hover:border-red-500/35 text-xs font-medium transition-all active:scale-95">
-                        <span>Clear Filter</span>
-                        <span class="text-[10px] leading-none">✕</span>
-                    </button>
-
-                    <button onclick="setMapRegion('global')" id="regionBtn-global" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all">
-                        Global View
-                    </button>
-                </div>
-                <button id="clearFocusBtn" onclick="resetSearchHighlight()" class="hidden glass-card hover:bg-slate-800/90 text-xs text-slate-300 hover:text-white px-3 py-2 rounded-xl transition-colors">
-                    Reset Search ✕
+                <button onclick="setMapRegion('global')" id="regionBtn-global" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all">
+                    Global View
                 </button>
             </div>
-
-            <!-- Selected Continents Chip Bar (Shows all selected continents in Continent View) -->
-            <div id="selectedContinentsBar" class="flex flex-wrap items-center justify-end gap-1.5">
-                <!-- Dynamically populated badges for every selected continent -->
-            </div>
+            <button id="clearFocusBtn" onclick="resetSearchHighlight()" class="hidden glass-card hover:bg-slate-800/90 text-xs text-slate-300 hover:text-white px-3 py-2 rounded-xl transition-colors">
+                Reset Search ✕
+            </button>
         </div>
 
         <!-- Bottom-Anchored Floating Search Bar + Interactive Calendar Popover + Quick-Test Pills -->
@@ -746,90 +718,73 @@
 
             <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="text-center max-w-2xl mx-auto mb-12">
-                    <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-emerald-400">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                        From Radar to Road
-                    </span>
+                    <span class="text-xs font-semibold uppercase tracking-widest text-emerald-400">Simple &amp; Live</span>
                     <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">How Viaco Works</h2>
-                    <p class="text-sm text-slate-400 mt-2.5">Go from solo itinerary to a verified co-travel crew in four simple steps—without endless group chats or cold DMs.</p>
+                    <p class="text-sm text-slate-400 mt-2.5">Go from solo trip idea to splitting costs with verified co-travelers in four quick steps.</p>
                 </div>
 
-                <!-- 4-Step Flow Grid -->
-                <div class="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <!-- Desktop Horizontal Connector Line -->
-                    <div class="hidden lg:block pointer-events-none absolute top-11 left-[12%] right-[12%] h-px bg-gradient-to-r from-emerald-500/10 via-emerald-500/35 to-emerald-500/10"></div>
-
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <!-- Step 1 -->
-                    <div class="relative rounded-2xl bg-[#0E1525]/90 border border-white/[0.08] hover:border-emerald-500/40 p-6 flex flex-col justify-between gap-4 transition-all group">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <circle cx="12" cy="12" r="9" stroke-opacity="0.4"/>
-                                        <circle cx="12" cy="12" r="4.5" stroke-opacity="0.7"/>
-                                        <path stroke-linecap="round" d="M12 12l5.5-5.5"/>
-                                    </svg>
-                                </div>
-                                <span class="font-display text-xs font-extrabold tracking-wider text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg">01</span>
+                    <div class="rounded-2xl bg-[#0E1525]/85 border border-white/[0.08] hover:border-emerald-500/40 p-6 transition-colors space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold">01</span>
+                            <div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-emerald-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                                </svg>
                             </div>
-                            <div>
-                                <h3 class="font-display text-base font-bold text-white">Spot Live Routes</h3>
-                                <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Enter your origin and destination or explore live animated corridors across continents and global hubs.</p>
-                            </div>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-base font-bold text-white">Spot Live Routes</h3>
+                            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">Scan the live radar map or enter your origin and destination to see verified travelers already moving along your corridor.</p>
                         </div>
                     </div>
 
                     <!-- Step 2 -->
-                    <div class="relative rounded-2xl bg-[#0E1525]/90 border border-white/[0.08] hover:border-emerald-500/40 p-6 flex flex-col justify-between gap-4 transition-all group">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <div class="w-11 h-11 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-300 group-hover:scale-105 transition-transform">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
-                                    </svg>
-                                </div>
-                                <span class="font-display text-xs font-extrabold tracking-wider text-teal-300/90 bg-teal-500/10 border border-teal-500/25 px-2.5 py-1 rounded-lg">02</span>
+                    <div class="rounded-2xl bg-[#0E1525]/85 border border-white/[0.08] hover:border-emerald-500/40 p-6 transition-colors space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold">02</span>
+                            <div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-emerald-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+                                </svg>
                             </div>
-                            <div>
-                                <h3 class="font-display text-base font-bold text-white">Pick Peak Dates</h3>
-                                <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Check the traveler-count calendar to see where people cluster and flex by ±2 or ±5 days for better cost splits.</p>
-                            </div>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-base font-bold text-white">Pick Peak Dates</h3>
+                            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">Use the traveler-count calendar to spot peak departure days, compare split costs, or flex your window by ±2 to ±5 days.</p>
                         </div>
                     </div>
 
                     <!-- Step 3 -->
-                    <div class="relative rounded-2xl bg-[#0E1525]/90 border border-white/[0.08] hover:border-emerald-500/40 p-6 flex flex-col justify-between gap-4 transition-all group">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 group-hover:scale-105 transition-transform">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                                    </svg>
-                                </div>
-                                <span class="font-display text-xs font-extrabold tracking-wider text-amber-300/90 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-lg">03</span>
+                    <div class="rounded-2xl bg-[#0E1525]/85 border border-white/[0.08] hover:border-emerald-500/40 p-6 transition-colors space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold">03</span>
+                            <div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-emerald-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+                                </svg>
                             </div>
-                            <div>
-                                <h3 class="font-display text-base font-bold text-white">Verify &amp; Request a Seat</h3>
-                                <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Review each host’s ID badge and completed Route Trust Trail, then request a seat—or publish your own leg in seconds.</p>
-                            </div>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-base font-bold text-white">Verify &amp; Request a Seat</h3>
+                            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">Inspect each host’s ID badge, itinerary, and completed route trail, then request an open seat or publish your own leg.</p>
                         </div>
                     </div>
 
                     <!-- Step 4 -->
-                    <div class="relative rounded-2xl bg-[#0E1525]/90 border border-white/[0.08] hover:border-emerald-500/40 p-6 flex flex-col justify-between gap-4 transition-all group">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <div class="w-11 h-11 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300 group-hover:scale-105 transition-transform">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
-                                    </svg>
-                                </div>
-                                <span class="font-display text-xs font-extrabold tracking-wider text-violet-300/90 bg-violet-500/10 border border-violet-500/25 px-2.5 py-1 rounded-lg">04</span>
+                    <div class="rounded-2xl bg-[#0E1525]/85 border border-white/[0.08] hover:border-emerald-500/40 p-6 transition-colors space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-extrabold">04</span>
+                            <div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-emerald-400">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
+                                </svg>
                             </div>
-                            <div>
-                                <h3 class="font-display text-base font-bold text-white">Split &amp; Travel Together</h3>
-                                <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Confirm with escrow-backed seat splits, coordinate pickup in private route chat, and share 4x4s, stays, and guides.</p>
-                            </div>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-base font-bold text-white">Split &amp; Travel Together</h3>
+                            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">Coordinate pickup in private route chat, split fuel, rentals, and stays transparently, and earn verified vouches after arrival.</p>
                         </div>
                     </div>
                 </div>
@@ -1029,6 +984,8 @@
                             <option value="Goa">Goa</option>
                             <option value="Leh">Leh</option>
                             <option value="Spiti">Spiti</option>
+                            <option value="Mumbai">Mumbai</option>
+                            <option value="Pune">Pune</option>
                             <option value="Bali">Bali</option>
                             <option value="Lisbon">Lisbon</option>
                             <option value="Kyoto">Kyoto</option>
@@ -1047,43 +1004,163 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1">Open Seats</label>
-                        <input id="hostSeats" type="number" min="1" max="8" required value="3" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                        <input id="hostSeats" type="number" min="1" max="8" required value="3" oninput="updateHostTotalEstimatePreview()" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
                     </div>
                 </div>
 
-                <!-- Est. Cost Split (₹) + Live Currency Converter -->
-                <div class="rounded-xl bg-[#070B14]/90 border border-white/[0.08] p-3.5 space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="hostCostNum" class="block text-xs font-medium text-slate-300 mb-1">Est. Cost Split (₹)</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">₹</span>
-                                <input id="hostCostNum" type="number" min="100" max="500000" step="50" required value="1800"
-                                    oninput="updateHostCurrencyConversion()"
-                                    class="w-full bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl pl-7 pr-3 py-2 text-sm text-white focus:outline-none">
-                            </div>
-                        </div>
-                        <div>
-                            <label for="hostTargetCurrency" class="block text-xs font-medium text-slate-300 mb-1">Convert Currency</label>
-                            <select id="hostTargetCurrency" onchange="updateHostCurrencyConversion()"
-                                class="w-full bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
-                                <option value="USD">USD ($) · US Dollar</option>
-                                <option value="EUR">EUR (€) · Euro</option>
-                                <option value="GBP">GBP (£) · British Pound</option>
-                                <option value="AED">AED (د.إ) · UAE Dirham</option>
-                                <option value="SGD">SGD (S$) · Singapore Dollar</option>
-                                <option value="JPY">JPY (¥) · Japanese Yen</option>
-                                <option value="AUD">AUD (A$) · Australian Dollar</option>
-                                <option value="CAD">CAD (CA$) · Canadian Dollar</option>
-                                <option value="THB">THB (฿) · Thai Baht</option>
+                <!-- User-Selected Currency & Est. Cost Split -->
+                <div class="rounded-xl bg-[#070B14]/90 border border-white/[0.08] p-3.5 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-5">
+                            <label for="hostCurrency" class="block text-xs font-medium text-slate-300 mb-1">Currency</label>
+                            <select id="hostCurrency" onchange="updateHostCostCurrencyUI()"
+                                class="w-full bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm font-medium text-white focus:outline-none cursor-pointer">
+                                <option value="INR">INR (₹) — Indian Rupee</option>
+                                <option value="USD">USD ($) — US Dollar</option>
+                                <option value="EUR">EUR (€) — Euro</option>
+                                <option value="GBP">GBP (£) — British Pound</option>
+                                <option value="AED">AED — UAE Dirham</option>
+                                <option value="SGD">SGD (S$) — Singapore Dollar</option>
+                                <option value="JPY">JPY (¥) — Japanese Yen</option>
+                                <option value="AUD">AUD (A$) — Australian Dollar</option>
+                                <option value="CAD">CAD (C$) — Canadian Dollar</option>
+                                <option value="THB">THB (฿) — Thai Baht</option>
                             </select>
                         </div>
+                        <div class="sm:col-span-7">
+                            <label for="hostCostNum" class="block text-xs font-medium text-slate-300 mb-1">
+                                Est. Cost Split (<span id="hostCostCurrencyLabel" class="text-emerald-300 font-semibold">INR</span>) / seat
+                            </label>
+                            <div class="relative">
+                                <span id="hostCostSymbol" class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-400 select-none">₹</span>
+                                <input id="hostCostNum" type="number" min="1" max="10000000" step="any" required value="1800" oninput="updateHostTotalEstimatePreview()"
+                                    class="w-full bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl pl-12 pr-3 py-2.5 text-sm text-white focus:outline-none">
+                            </div>
+                        </div>
                     </div>
-                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-xs">
-                        <span id="hostConversionRateNote" class="text-slate-400">Converted split (1 ₹ ≈ 0.0119 USD)</span>
-                        <span id="hostConvertedDisplay" class="font-display font-bold text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg">
-                            ≈ $21.42 USD
-                        </span>
+                    <div class="flex items-center justify-between text-[11px] pt-2 border-t border-white/[0.06]">
+                        <span class="text-slate-400">Total Trip Estimate (<span id="hostTotalSeatsLabel">4</span> seats incl. host)</span>
+                        <span id="hostTotalEstimateVal" class="font-display font-bold text-emerald-300">₹7,200 INR</span>
+                    </div>
+                </div>
+
+                <!-- Trip Cover Image Attachment -->
+                <div class="rounded-xl bg-[#070B14]/90 border border-white/[0.08] p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <label for="hostImageInput" class="block text-xs font-semibold text-white">Trip Cover Image <span class="text-slate-500 font-normal">(Optional)</span></label>
+                            <p class="text-[11px] text-slate-400">Attach a destination or vehicle photo to display in Trip Details.</p>
+                        </div>
+                        <button type="button" id="hostImageRemoveBtn" onclick="clearHostImage()"
+                            class="hidden px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 text-[11px] font-semibold transition-colors">
+                            Remove ✕
+                        </button>
+                    </div>
+
+                    <input id="hostImageInput" type="file" accept="image/*" onchange="handleHostImageChange(event)" class="hidden">
+
+                    <!-- Upload Trigger Dropzone -->
+                    <label id="hostImageDropzone" for="hostImageInput"
+                        class="flex items-center justify-center gap-2.5 w-full rounded-xl border border-dashed border-white/[0.16] hover:border-emerald-500/60 bg-[#0E1525]/70 hover:bg-emerald-500/[0.06] px-4 py-4 cursor-pointer transition-all">
+                        <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                            </svg>
+                        </div>
+                        <div class="text-left">
+                            <span class="block text-xs font-semibold text-white">Click to attach a trip photo</span>
+                            <span class="block text-[11px] text-slate-400">JPG, PNG, or WebP</span>
+                        </div>
+                    </label>
+
+                    <!-- Live Image Preview & Adjustment Studio -->
+                    <div id="hostImagePreviewWrap" class="hidden rounded-xl overflow-hidden border border-emerald-500/30 bg-[#0E1525]">
+                        <!-- Interactive Drag-to-Reposition Viewport -->
+                        <div id="hostImageViewport" class="relative w-full h-48 sm:h-52 overflow-hidden bg-[#04070E] select-none cursor-grab active:cursor-grabbing touch-none">
+                            <img id="hostImagePreviewImg" src="" alt="Attached trip preview" draggable="false"
+                                class="w-full h-full object-cover block pointer-events-none select-none will-change-transform"
+                                onerror="this.src='https://placehold.co/800x360/0E1525/34D399?text=Trip+Photo+Preview'">
+
+                            <!-- Subtle Rule-of-Thirds Alignment Grid (Shown while dragging) -->
+                            <div id="hostImageGridOverlay" class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-150">
+                                <div class="absolute inset-y-0 left-1/3 w-px bg-white/30"></div>
+                                <div class="absolute inset-y-0 left-2/3 w-px bg-white/30"></div>
+                                <div class="absolute inset-x-0 top-1/3 h-px bg-white/30"></div>
+                                <div class="absolute inset-x-0 top-2/3 h-px bg-white/30"></div>
+                            </div>
+
+                            <!-- Top Floating Hint Badge -->
+                            <div class="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-[10px] font-semibold text-slate-200">
+                                <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+                                </svg>
+                                <span>Drag to reposition</span>
+                            </div>
+
+                            <!-- Bottom Overlay Bar: File Name & Change Photo -->
+                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2 flex items-center justify-between gap-2">
+                                <span id="hostImageFileName" class="text-[11px] font-medium text-white truncate">photo.jpg</span>
+                                <label for="hostImageInput" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold cursor-pointer backdrop-blur-md transition-colors">
+                                    Change Photo
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Image Adjustment Controls -->
+                        <div class="p-3 bg-[#070B14]/95 border-t border-white/[0.08] space-y-3">
+                            <!-- Row 1: Zoom Slider + Quick Actions (Rotate, Fill/Fit, Reset) -->
+                            <div class="flex flex-wrap items-center gap-3">
+                                <div class="flex-1 min-w-[160px] space-y-1">
+                                    <div class="flex items-center justify-between text-[11px]">
+                                        <label for="imgZoomSlider" class="font-medium text-slate-300">Zoom</label>
+                                        <span id="imgZoomVal" class="font-bold text-emerald-300">100%</span>
+                                    </div>
+                                    <input id="imgZoomSlider" type="range" min="1" max="2.5" step="0.05" value="1"
+                                        oninput="updateHostImageAdjust('zoom', parseFloat(this.value))"
+                                        class="w-full h-1.5 rounded-lg accent-emerald-500 bg-slate-800 cursor-pointer">
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="rotateHostImage()" title="Rotate 90° clockwise"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.1] text-[11px] font-semibold text-slate-200 hover:text-white transition-colors active:scale-95">
+                                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                                        </svg>
+                                        <span id="imgRotateVal">0°</span>
+                                    </button>
+                                    <button type="button" id="imgFitToggleBtn" onclick="toggleHostImageFit()" title="Switch between Fill and Fit"
+                                        class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.1] text-[11px] font-semibold text-slate-200 hover:text-white transition-colors active:scale-95">
+                                        Fill
+                                    </button>
+                                    <button type="button" onclick="resetHostImageAdjust()" title="Reset all image adjustments"
+                                        class="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-emerald-500/15 border border-white/[0.08] hover:border-emerald-500/35 text-[11px] font-semibold text-slate-400 hover:text-emerald-300 transition-colors active:scale-95">
+                                        Reset
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: Brightness & Contrast Sliders -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.06]">
+                                <div class="space-y-1">
+                                    <div class="flex items-center justify-between text-[11px]">
+                                        <label for="imgBrightSlider" class="font-medium text-slate-400">Brightness</label>
+                                        <span id="imgBrightVal" class="font-semibold text-slate-200">100%</span>
+                                    </div>
+                                    <input id="imgBrightSlider" type="range" min="60" max="150" step="5" value="100"
+                                        oninput="updateHostImageAdjust('brightness', parseInt(this.value, 10))"
+                                        class="w-full h-1.5 rounded-lg accent-emerald-500 bg-slate-800 cursor-pointer">
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex items-center justify-between text-[11px]">
+                                        <label for="imgContrastSlider" class="font-medium text-slate-400">Contrast</label>
+                                        <span id="imgContrastVal" class="font-semibold text-slate-200">100%</span>
+                                    </div>
+                                    <input id="imgContrastSlider" type="range" min="60" max="150" step="5" value="100"
+                                        oninput="updateHostImageAdjust('contrast', parseInt(this.value, 10))"
+                                        class="w-full h-1.5 rounded-lg accent-emerald-500 bg-slate-800 cursor-pointer">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -1635,12 +1712,20 @@
         // 3. APPLICATION, CONTINENT FILTER, SIDEBAR & CALENDAR STATE
         // ------------------------------------------------------------------
         let mapRegion = 'continent'; // 'continent' | 'global'
-        let selectedContinents = new Set(['asia']); // Multi-select continents in Continent View
-        let isContinentDropdownOpen = false;
+        let selectedContinent = 'asia'; // Single selected continent in Continent View
         let activeSearch = null; // { from, to, dateISO, flexDays, tiers }
         let hoveredRouteId = null;
         let requestedRouteIds = new Set();
         let editingRouteId = null; // null when creating a route, route.id when editing
+        let pendingHostImageUrl = null; // Object URL for attached image in Host/Edit modal
+        let pendingHostImageName = '';
+        const DEFAULT_IMAGE_ADJUST = { x: 0, y: 0, zoom: 1, rotate: 0, brightness: 100, contrast: 100, fit: 'cover' };
+        let pendingHostImageAdjust = { ...DEFAULT_IMAGE_ADJUST };
+        let isDraggingHostImage = false;
+        let hostImgDragStartX = 0;
+        let hostImgDragStartY = 0;
+        let hostImgOriginX = 0;
+        let hostImgOriginY = 0;
         let currentUser = null; // { name, email, initials }
         let currentAuthMode = 'login'; // 'login' | 'signup'
 
@@ -2471,18 +2556,12 @@
             openHostModal(fromCity, toCity, dt);
         }
 
-        // Close calendar & continent dropdown when clicking outside
+        // Close calendar when clicking outside
         document.addEventListener('click', (e) => {
             if (isCalendarOpen) {
                 const wrap = document.getElementById('calendarTriggerWrapper');
                 if (wrap && !wrap.contains(e.target)) {
                     closeCalendarPopover();
-                }
-            }
-            if (isContinentDropdownOpen) {
-                const contWrap = document.getElementById('continentMultiWrapper');
-                if (contWrap && !contWrap.contains(e.target)) {
-                    closeContinentDropdown();
                 }
             }
         });
@@ -2509,20 +2588,18 @@
         }
 
         function executeSearch(from, to, openDrawer = true) {
-            // Auto-focus matching continents if searching cities in specific continents
-            const matchedContinents = new Set();
-            [from, to].forEach(cityName => {
-                if (!cityName) return;
+            // Auto-focus matching continent if searching cities in Continent View
+            let matchedContinent = null;
+            [to, from].forEach(cityName => {
+                if (matchedContinent || !cityName) return;
                 const foundKey = Object.keys(CITIES).find(k => k.toLowerCase() === cityName.toLowerCase());
                 if (foundKey && CITIES[foundKey].continent) {
-                    matchedContinents.add(CITIES[foundKey].continent);
+                    matchedContinent = CITIES[foundKey].continent;
                 }
             });
 
-            if (matchedContinents.size > 0 && mapRegion === 'continent') {
-                matchedContinents.forEach(c => selectedContinents.add(c));
-                updateContinentFilterUI();
-                renderTrendingDestinations();
+            if (matchedContinent && mapRegion === 'continent' && matchedContinent !== selectedContinent) {
+                setMapContinent(matchedContinent);
             }
 
             const tiers = computeThreeTierMatches(from, to, selectedDateISO, flexDays);
@@ -2772,163 +2849,354 @@
             if (!grid) return;
 
             const isContinentMode = (mapRegion === 'continent');
-            const selectedArr = Array.from(selectedContinents);
-            const selectedNames = selectedArr.map(k => CONTINENT_META[k]?.label || k);
+            const continentLabel = CONTINENT_META[selectedContinent]?.label || 'Asia';
 
             if (badgeEl) {
-                if (!isContinentMode) {
-                    badgeEl.textContent = 'Global View · Worldwide';
-                } else if (selectedArr.length === 0) {
-                    badgeEl.textContent = 'Continent View · All Continents';
-                } else {
-                    badgeEl.textContent = `Continent View · ${selectedNames.join(', ')}`;
-                }
+                badgeEl.textContent = isContinentMode
+                    ? `Continent View · ${continentLabel}`
+                    : 'Global View · Worldwide';
             }
             if (subEl) {
-                if (!isContinentMode) {
-                    subEl.textContent = 'Showing worldwide trending destinations ranked by total people going.';
-                } else if (selectedArr.length === 0) {
-                    subEl.textContent = 'No continent filter active — showing trending destinations across all continents.';
-                } else {
-                    subEl.textContent = `Showing top destinations in ${selectedNames.join(', ')} synced with your map view and total people going.`;
-                }
+                subEl.textContent = isContinentMode
+                    ? `Showing top destinations in ${continentLabel} synced with your map view and total people going.`
+                    : 'Showing worldwide trending destinations ranked by total people going.';
             }
 
-            // Aggregate live traveler volume per destination filtered by mapRegion & selectedContinents
+            // Aggregate live traveler volume per destination filtered by mapRegion & selectedContinent
             const destMap = new Map();
             ROUTES.forEach(r => {
                 const destCity = r.to;
                 const cityInfo = CITIES[destCity] || { continent: 'asia' };
 
-                if (isContinentMode && selectedContinents.size > 0 && !selectedContinents.has(cityInfo.continent)) {
+                if (isContinentMode && cityInfo.continent !== selectedContinent) {
                     return;
                 }
 
-                if (!destMap.has(destCity)) {
-                    destMap.set(destCity, {
-                        place: destCity,
-                        continent: cityInfo.continent,
-                        totalPeople: 0,
-                        openSeats: 0,
-                        routeCount: 0,
-                        origins: new Set()
-                    });
-                }
+                const existing = destMap.get(destCity) || {
+                    place: destCity,
+                    totalPeople: 0,
+                    openSeats: 0,
+                    routeCount: 0,
+                    origins: new Set()
+                };
 
-                const entry = destMap.get(destCity);
-                // Total people going = total capacity (occupied + open seats) across live routes
-                entry.totalPeople += (r.totalSeats || (r.seats + 2));
-                entry.openSeats += r.seats;
-                entry.routeCount += 1;
-                entry.origins.add(r.from);
+                // Count total travelers moving (seats already booked/host + open seats)
+                const routePeople = Math.max(r.totalSeats || 4, (r.seats || 0) + 1);
+                existing.totalPeople += routePeople;
+                existing.openSeats += (r.seats || 0);
+                existing.routeCount += 1;
+                existing.origins.add(r.from);
+                destMap.set(destCity, existing);
             });
 
             const ranked = Array.from(destMap.values())
-                .sort((a, b) => b.totalPeople - a.totalPeople || b.routeCount - a.routeCount)
+                .sort((a, b) => b.totalPeople - a.totalPeople)
                 .slice(0, 6);
 
             if (ranked.length === 0) {
                 grid.innerHTML = `
-                    <div class="col-span-full rounded-2xl bg-[#0E1525]/80 border border-white/[0.08] p-8 text-center space-y-2">
-                        <p class="text-sm font-semibold text-white">No active destinations found for this continent selection yet.</p>
-                        <p class="text-xs text-slate-400">Clear the continent filter, select another continent, or switch to Global View on the radar map.</p>
+                    <div class="col-span-full rounded-2xl border border-dashed border-white/[0.12] bg-[#0E1525]/60 p-8 text-center space-y-2">
+                        <p class="text-sm font-semibold text-white">No live trips trending in ${continentLabel} right now</p>
+                        <p class="text-xs text-slate-400">Switch continents on the Live Radar Map or host the first route for this region.</p>
                     </div>
                 `;
                 return;
             }
 
             grid.innerHTML = ranked.map((item, idx) => {
-                const meta = DESTINATION_META[item.place] || {
-                    regionLabel: CONTINENT_META[item.continent]?.label || 'Global Hub',
-                    tag: 'Active Corridor'
-                };
-                const originsList = Array.from(item.origins);
-                const originsText = originsList.slice(0, 3).join(', ') + (originsList.length > 3 ? ` +${originsList.length - 3}` : '');
-                const rankNum = String(idx + 1).padStart(2, '0');
-                const isTop = idx === 0;
+                const meta = DESTINATION_META[item.place] || { regionLabel: 'Live Destination', tag: 'Active Corridor' };
+                const originList = Array.from(item.origins).slice(0, 3).join(', ');
+                const rankBadge = idx === 0
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-white/[0.08] text-slate-200 border border-white/[0.1]';
 
                 return `
-                    <article onclick="exploreTrendingDestination('${item.place}')"
-                        class="trip-card cursor-pointer rounded-2xl bg-[#0E1525]/95 border ${isTop ? 'border-emerald-500/40' : 'border-white/[0.08]'} hover:border-emerald-500/60 p-5 flex flex-col justify-between gap-4">
-                        <div class="space-y-3.5">
+                    <article onclick="focusTrendingDestination('${escapeHtml(item.place)}')"
+                        class="trip-card cursor-pointer rounded-2xl bg-[#0E1525]/95 border border-white/[0.08] hover:border-emerald-500/50 p-5 flex flex-col justify-between gap-4">
+                        <div class="space-y-3">
                             <div class="flex items-center justify-between gap-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${isTop ? 'bg-emerald-500 text-slate-950' : 'bg-white/[0.06] text-slate-300 border border-white/[0.08]'}">#${rankNum}</span>
-                                    <span class="text-[11px] font-medium text-slate-400">${meta.regionLabel}</span>
-                                </div>
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${meta.tag}</span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${rankBadge}">
+                                    #${idx + 1} Trending
+                                </span>
+                                <span class="text-[11px] font-medium text-slate-400">${meta.tag}</span>
                             </div>
 
                             <div class="flex items-end justify-between gap-3">
                                 <div>
-                                    <h3 class="font-display text-xl font-extrabold text-white tracking-tight">${item.place}</h3>
-                                    <p class="text-xs text-slate-400 mt-0.5">Departing from <span class="text-slate-200 font-medium">${originsText}</span></p>
+                                    <h3 class="font-display text-xl font-extrabold text-white tracking-tight">${escapeHtml(item.place)}</h3>
+                                    <p class="text-xs text-slate-400 mt-0.5">${meta.regionLabel}</p>
                                 </div>
-                                <div class="text-right shrink-0 rounded-xl bg-[#070B14] border border-white/[0.07] px-3 py-2">
-                                    <span class="block font-display text-lg font-extrabold text-emerald-400 leading-none">${item.totalPeople}</span>
-                                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">People Going</span>
+                                <div class="text-right shrink-0">
+                                    <span class="block font-display text-2xl font-extrabold text-emerald-400 leading-none">${item.totalPeople}</span>
+                                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">People going</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="pt-3 border-t border-white/[0.07] flex items-center justify-between text-xs">
-                            <span class="text-slate-400"><strong class="text-white">${item.routeCount}</strong> live route${item.routeCount > 1 ? 's' : ''} · <strong class="text-emerald-400">${item.openSeats}</strong> open seat${item.openSeats > 1 ? 's' : ''}</span>
-                            <span class="font-semibold text-emerald-300">Explore →</span>
+                        <div class="pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-400 truncate">From: <strong class="text-slate-200 font-medium">${escapeHtml(originList)}</strong></span>
+                            <span class="shrink-0 font-semibold text-emerald-300">${item.openSeats} open →</span>
                         </div>
                     </article>
                 `;
             }).join('');
         }
 
-        function exploreTrendingDestination(placeName) {
+        function focusTrendingDestination(placeName) {
             document.getElementById('searchFrom').value = '';
             document.getElementById('searchTo').value = placeName;
             selectedDateISO = null;
             emptyClickedDateISO = null;
             updateWhenButtonUI();
-            if (isCalendarOpen) renderCalendar();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             executeSearch('', placeName, true);
         }
 
         // ------------------------------------------------------------------
-        // 9. MODALS: HOST A ROUTE, TRIP DETAILS, LOG IN / SIGN UP
+        // 9. MODALS: HOST / EDIT ROUTE, CURRENCY CONVERTER, TRIP DETAILS, AUTH
         // ------------------------------------------------------------------
-        const INR_CURRENCY_RATES = {
-            USD: { symbol: '$',   rate: 0.0119, decimals: 2 },
-            EUR: { symbol: '€',   rate: 0.0110, decimals: 2 },
-            GBP: { symbol: '£',   rate: 0.0093, decimals: 2 },
-            AED: { symbol: 'د.إ', rate: 0.0437, decimals: 2 },
-            SGD: { symbol: 'S$',  rate: 0.0159, decimals: 2 },
-            JPY: { symbol: '¥',   rate: 1.82,   decimals: 0 },
-            AUD: { symbol: 'A$',  rate: 0.0182, decimals: 2 },
-            CAD: { symbol: 'CA$', rate: 0.0165, decimals: 2 },
-            THB: { symbol: '฿',   rate: 0.41,   decimals: 2 }
+        const CURRENCY_CONFIG = {
+            INR: { symbol: '₹',    rateFromINR: 1,      decimals: 0 },
+            USD: { symbol: '$',    rateFromINR: 0.0118, decimals: 2 },
+            EUR: { symbol: '€',    rateFromINR: 0.0109, decimals: 2 },
+            GBP: { symbol: '£',    rateFromINR: 0.0093, decimals: 2 },
+            AED: { symbol: 'AED ', rateFromINR: 0.0434, decimals: 2 },
+            SGD: { symbol: 'S$',   rateFromINR: 0.0158, decimals: 2 },
+            JPY: { symbol: '¥',    rateFromINR: 1.81,   decimals: 0 },
+            AUD: { symbol: 'A$',   rateFromINR: 0.0181, decimals: 2 },
+            CAD: { symbol: 'C$',   rateFromINR: 0.0165, decimals: 2 },
+            THB: { symbol: '฿',    rateFromINR: 0.41,   decimals: 0 }
         };
 
-        function formatConvertedINR(inrAmount, currencyCode) {
-            const info = INR_CURRENCY_RATES[currencyCode] || INR_CURRENCY_RATES.USD;
-            const converted = (Math.max(0, Number(inrAmount) || 0)) * info.rate;
-            const formatted = converted.toLocaleString('en-US', {
-                minimumFractionDigits: info.decimals,
-                maximumFractionDigits: info.decimals
+        function getRouteBaseCurrency(r) {
+            return (r && r.costCurrency && CURRENCY_CONFIG[r.costCurrency]) ? r.costCurrency : 'INR';
+        }
+
+        function getRouteBaseAmount(r) {
+            if (!r) return 1800;
+            if (typeof r.costAmount === 'number' && !Number.isNaN(r.costAmount)) return r.costAmount;
+            return r.costNum || 1800;
+        }
+
+        function formatCurrencyAmount(amount, currencyCode) {
+            const code = CURRENCY_CONFIG[currencyCode] ? currencyCode : 'INR';
+            const cfg = CURRENCY_CONFIG[code];
+            const num = parseFloat(amount) || 0;
+            const locale = code === 'INR' ? 'en-IN' : 'en-US';
+            const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+            const maxDec = cfg.decimals;
+            const minDec = (maxDec > 0 && !isWhole) ? maxDec : 0;
+            const formatted = num.toLocaleString(locale, {
+                minimumFractionDigits: minDec,
+                maximumFractionDigits: maxDec
             });
+            return `${cfg.symbol}${formatted}`;
+        }
+
+        function convertCurrency(amount, fromCurrency, toCurrency) {
+            const fromCode = CURRENCY_CONFIG[fromCurrency] ? fromCurrency : 'INR';
+            const toCode = CURRENCY_CONFIG[toCurrency] ? toCurrency : 'USD';
+            const fromCfg = CURRENCY_CONFIG[fromCode];
+            const toCfg = CURRENCY_CONFIG[toCode];
+
+            const amountInINR = (parseFloat(amount) || 0) / fromCfg.rateFromINR;
+            const convertedVal = amountInINR * toCfg.rateFromINR;
+            const unitRate = toCfg.rateFromINR / fromCfg.rateFromINR;
+            const rateDisplay = unitRate >= 10 ? unitRate.toFixed(2) : unitRate.toFixed(4);
+
             return {
-                display: `≈ ${info.symbol}${formatted} ${currencyCode}`,
-                rateText: `Converted split (1 ₹ ≈ ${info.rate} ${currencyCode})`
+                numeric: convertedVal,
+                display: `${formatCurrencyAmount(convertedVal, toCode)} ${toCode}`,
+                shortDisplay: formatCurrencyAmount(convertedVal, toCode),
+                rateText: `1 ${fromCode} ≈ ${rateDisplay} ${toCode}`
             };
         }
 
-        function updateHostCurrencyConversion() {
-            const costInput = document.getElementById('hostCostNum');
-            const currSelect = document.getElementById('hostTargetCurrency');
-            const displayEl = document.getElementById('hostConvertedDisplay');
-            const rateEl = document.getElementById('hostConversionRateNote');
-            if (!costInput || !currSelect || !displayEl) return;
+        function updateHostCostCurrencyUI() {
+            const sel = document.getElementById('hostCurrency');
+            const code = (sel && CURRENCY_CONFIG[sel.value]) ? sel.value : 'INR';
+            const cfg = CURRENCY_CONFIG[code];
+            const symEl = document.getElementById('hostCostSymbol');
+            const lblEl = document.getElementById('hostCostCurrencyLabel');
+            if (symEl) symEl.textContent = cfg.symbol.trim();
+            if (lblEl) lblEl.textContent = code;
+            updateHostTotalEstimatePreview();
+        }
 
-            const { display, rateText } = formatConvertedINR(costInput.value, currSelect.value);
-            displayEl.textContent = display;
-            if (rateEl) rateEl.textContent = rateText;
+        function updateHostTotalEstimatePreview() {
+            const sel = document.getElementById('hostCurrency');
+            const code = (sel && CURRENCY_CONFIG[sel.value]) ? sel.value : 'INR';
+            const perSeat = parseFloat(document.getElementById('hostCostNum')?.value) || 0;
+            const openSeats = Math.max(0, parseInt(document.getElementById('hostSeats')?.value, 10) || 0);
+            let totalSeats = openSeats + 1;
+            if (editingRouteId) {
+                const existing = ROUTES.find(r => r.id === editingRouteId);
+                const joinedCount = (existing && Array.isArray(existing.joinedTravelers)) ? existing.joinedTravelers.length : 0;
+                totalSeats = Math.max(openSeats + joinedCount + 1, openSeats + joinedCount);
+            }
+            const totalAmount = perSeat * totalSeats;
+            const seatsLbl = document.getElementById('hostTotalSeatsLabel');
+            const totalValEl = document.getElementById('hostTotalEstimateVal');
+            if (seatsLbl) seatsLbl.textContent = totalSeats;
+            if (totalValEl) totalValEl.textContent = `${formatCurrencyAmount(totalAmount, code)} ${code}`;
+        }
+
+        function getImageAdjustStyle(adj) {
+            const cfg = { ...DEFAULT_IMAGE_ADJUST, ...(adj || {}) };
+            const objectClass = cfg.fit === 'contain' ? 'object-contain' : 'object-cover';
+            const transform = `translate(${cfg.x.toFixed(1)}%, ${cfg.y.toFixed(1)}%) scale(${cfg.zoom}) rotate(${cfg.rotate}deg)`;
+            const filter = `brightness(${cfg.brightness}%) contrast(${cfg.contrast}%)`;
+            return {
+                objectClass,
+                inlineStyle: `transform: ${transform}; filter: ${filter};`
+            };
+        }
+
+        function applyHostImageAdjustUI() {
+            const img = document.getElementById('hostImagePreviewImg');
+            if (img) {
+                const { objectClass } = getImageAdjustStyle(pendingHostImageAdjust);
+                img.classList.toggle('object-cover', objectClass === 'object-cover');
+                img.classList.toggle('object-contain', objectClass === 'object-contain');
+                img.style.transform = `translate(${pendingHostImageAdjust.x.toFixed(1)}%, ${pendingHostImageAdjust.y.toFixed(1)}%) scale(${pendingHostImageAdjust.zoom}) rotate(${pendingHostImageAdjust.rotate}deg)`;
+                img.style.filter = `brightness(${pendingHostImageAdjust.brightness}%) contrast(${pendingHostImageAdjust.contrast}%)`;
+            }
+
+            const zoomSlider = document.getElementById('imgZoomSlider');
+            const zoomVal = document.getElementById('imgZoomVal');
+            const brightSlider = document.getElementById('imgBrightSlider');
+            const brightVal = document.getElementById('imgBrightVal');
+            const contrastSlider = document.getElementById('imgContrastSlider');
+            const contrastVal = document.getElementById('imgContrastVal');
+            const rotateVal = document.getElementById('imgRotateVal');
+            const fitBtn = document.getElementById('imgFitToggleBtn');
+
+            if (zoomSlider) zoomSlider.value = pendingHostImageAdjust.zoom;
+            if (zoomVal) zoomVal.textContent = `${Math.round(pendingHostImageAdjust.zoom * 100)}%`;
+            if (brightSlider) brightSlider.value = pendingHostImageAdjust.brightness;
+            if (brightVal) brightVal.textContent = `${pendingHostImageAdjust.brightness}%`;
+            if (contrastSlider) contrastSlider.value = pendingHostImageAdjust.contrast;
+            if (contrastVal) contrastVal.textContent = `${pendingHostImageAdjust.contrast}%`;
+            if (rotateVal) rotateVal.textContent = `${pendingHostImageAdjust.rotate}°`;
+            if (fitBtn) fitBtn.textContent = pendingHostImageAdjust.fit === 'contain' ? 'Fit' : 'Fill';
+        }
+
+        function updateHostImageAdjust(prop, value) {
+            pendingHostImageAdjust[prop] = value;
+            applyHostImageAdjustUI();
+        }
+
+        function rotateHostImage() {
+            pendingHostImageAdjust.rotate = (pendingHostImageAdjust.rotate + 90) % 360;
+            applyHostImageAdjustUI();
+        }
+
+        function toggleHostImageFit() {
+            pendingHostImageAdjust.fit = pendingHostImageAdjust.fit === 'contain' ? 'cover' : 'contain';
+            applyHostImageAdjustUI();
+        }
+
+        function resetHostImageAdjust() {
+            pendingHostImageAdjust = { ...DEFAULT_IMAGE_ADJUST };
+            applyHostImageAdjustUI();
+        }
+
+        function initHostImageDrag() {
+            const viewport = document.getElementById('hostImageViewport');
+            const gridOverlay = document.getElementById('hostImageGridOverlay');
+            if (!viewport) return;
+
+            const startDrag = (clientX, clientY) => {
+                isDraggingHostImage = true;
+                hostImgDragStartX = clientX;
+                hostImgDragStartY = clientY;
+                hostImgOriginX = pendingHostImageAdjust.x;
+                hostImgOriginY = pendingHostImageAdjust.y;
+                if (gridOverlay) gridOverlay.classList.remove('opacity-0');
+            };
+
+            const moveDrag = (clientX, clientY) => {
+                if (!isDraggingHostImage) return;
+                const rect = viewport.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const dxPct = ((clientX - hostImgDragStartX) / rect.width) * 100;
+                const dyPct = ((clientY - hostImgDragStartY) / rect.height) * 100;
+                const limit = Math.max(35, 35 * pendingHostImageAdjust.zoom);
+                pendingHostImageAdjust.x = Math.max(-limit, Math.min(limit, hostImgOriginX + dxPct));
+                pendingHostImageAdjust.y = Math.max(-limit, Math.min(limit, hostImgOriginY + dyPct));
+                applyHostImageAdjustUI();
+            };
+
+            const endDrag = () => {
+                if (!isDraggingHostImage) return;
+                isDraggingHostImage = false;
+                if (gridOverlay) gridOverlay.classList.add('opacity-0');
+            };
+
+            viewport.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || e.target.closest('label, button')) return;
+                e.preventDefault();
+                startDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', endDrag);
+
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1 || e.target.closest('label, button')) return;
+                startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            viewport.addEventListener('touchmove', (e) => {
+                if (!isDraggingHostImage || e.touches.length !== 1) return;
+                e.preventDefault();
+                moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: false });
+            viewport.addEventListener('touchend', endDrag);
+        }
+
+        function renderHostImagePreview() {
+            const dropzone = document.getElementById('hostImageDropzone');
+            const previewWrap = document.getElementById('hostImagePreviewWrap');
+            const previewImg = document.getElementById('hostImagePreviewImg');
+            const fileNameEl = document.getElementById('hostImageFileName');
+            const removeBtn = document.getElementById('hostImageRemoveBtn');
+            if (!dropzone || !previewWrap || !previewImg) return;
+
+            if (pendingHostImageUrl) {
+                previewImg.src = pendingHostImageUrl;
+                if (fileNameEl) fileNameEl.textContent = pendingHostImageName || 'Attached trip photo';
+                dropzone.classList.add('hidden');
+                previewWrap.classList.remove('hidden');
+                if (removeBtn) removeBtn.classList.remove('hidden');
+                applyHostImageAdjustUI();
+            } else {
+                previewImg.removeAttribute('src');
+                dropzone.classList.remove('hidden');
+                previewWrap.classList.add('hidden');
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
+        }
+
+        function handleHostImageChange(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select a valid image file (JPG, PNG, WebP)');
+                e.target.value = '';
+                return;
+            }
+            pendingHostImageUrl = URL.createObjectURL(file);
+            pendingHostImageName = file.name;
+            pendingHostImageAdjust = { ...DEFAULT_IMAGE_ADJUST };
+            renderHostImagePreview();
+        }
+
+        function clearHostImage() {
+            pendingHostImageUrl = null;
+            pendingHostImageName = '';
+            pendingHostImageAdjust = { ...DEFAULT_IMAGE_ADJUST };
+            const input = document.getElementById('hostImageInput');
+            if (input) input.value = '';
+            renderHostImagePreview();
         }
 
         function escapeHtml(str) {
@@ -3064,8 +3332,12 @@
             if (prefillDateISO) {
                 document.getElementById('hostDate').value = prefillDateISO;
             }
+            document.getElementById('hostSeats').value = '3';
+            document.getElementById('hostCurrency').value = 'INR';
+            document.getElementById('hostCostNum').value = '1800';
+            updateHostCostCurrencyUI();
+            clearHostImage();
             renderHostItineraryRows(DEFAULT_HOST_ITINERARY);
-            updateHostCurrencyConversion();
             const m = document.getElementById('hostModal');
             m.classList.remove('hidden'); m.classList.add('flex');
         }
@@ -3077,7 +3349,7 @@
 
             editingRouteId = r.id;
             document.getElementById('hostModalTitle').textContent = 'Edit Your Route';
-            document.getElementById('hostModalSubtitle').textContent = 'Update route details, open seats, cost split, or itinerary live.';
+            document.getElementById('hostModalSubtitle').textContent = 'Update route details, open seats, cost split, photo, or itinerary live.';
             document.getElementById('hostSubmitBtn').textContent = 'Save Route Changes';
 
             // Ensure city options exist before selecting
@@ -3095,12 +3367,20 @@
             document.getElementById('hostDate').value = r.dateISO || '2026-12-18';
             document.getElementById('hostSeats').value = Math.max(0, r.seats);
             document.getElementById('hostSeats').min = '0';
-            document.getElementById('hostCostNum').value = r.costNum || 1800;
-            document.getElementById('hostTargetCurrency').value = full.targetCurrency || 'USD';
+            document.getElementById('hostCurrency').value = getRouteBaseCurrency(r);
+            document.getElementById('hostCostNum').value = getRouteBaseAmount(r);
+            updateHostCostCurrencyUI();
             document.getElementById('hostSummary').value = r.note || '';
+
+            pendingHostImageUrl = r.imageUrl || null;
+            pendingHostImageName = r.imageName || (r.imageUrl ? 'Attached trip photo' : '');
+            pendingHostImageAdjust = { ...DEFAULT_IMAGE_ADJUST, ...(r.imageAdjust || {}) };
+            const fileInput = document.getElementById('hostImageInput');
+            if (fileInput) fileInput.value = '';
+            renderHostImagePreview();
+
             renderHostItineraryRows(full.itineraryItems);
 
-            updateHostCurrencyConversion();
             closeTripDetailModal();
             const m = document.getElementById('hostModal');
             m.classList.remove('hidden'); m.classList.add('flex');
@@ -3119,8 +3399,12 @@
             const to = document.getElementById('hostTo').value;
             const dateISO = document.getElementById('hostDate').value || '2026-12-18';
             const seats = Math.max(0, parseInt(document.getElementById('hostSeats').value, 10) || 0);
-            const costNum = parseInt(document.getElementById('hostCostNum').value, 10) || 1800;
-            const targetCurr = document.getElementById('hostTargetCurrency').value || 'USD';
+            const costCurrency = document.getElementById('hostCurrency').value || 'INR';
+            const costAmount = Math.max(1, parseFloat(document.getElementById('hostCostNum').value) || 0);
+            const currCfg = CURRENCY_CONFIG[costCurrency] || CURRENCY_CONFIG.INR;
+            const costNumInINR = Math.round(costAmount / currCfg.rateFromINR);
+            const formattedPerSeat = `${formatCurrencyAmount(costAmount, costCurrency)}/seat`;
+            const defaultTargetCurrency = costCurrency === 'INR' ? 'USD' : 'INR';
             const summary = document.getElementById('hostSummary').value.trim();
             const itineraryItems = collectHostItineraryRows();
 
@@ -3132,8 +3416,6 @@
                 showToast('Please add at least one itinerary row');
                 return;
             }
-
-            const { display: convertedCost } = formatConvertedINR(costNum, targetCurr);
 
             // Editing an existing hosted route
             if (editingRouteId) {
@@ -3147,18 +3429,23 @@
                     existing.dateLabel = formatShortDate(dateISO);
                     existing.seats = seats;
                     existing.totalSeats = Math.max(seats + joinedCount + 1, seats + joinedCount);
-                    existing.costNum = costNum;
-                    existing.targetCurrency = targetCurr;
-                    existing.cost = `₹${costNum.toLocaleString('en-IN')}/seat`;
-                    existing.costBreakdown = `Shared split (${convertedCost}) evenly among confirmed travelers`;
+                    existing.costCurrency = costCurrency;
+                    existing.costAmount = costAmount;
+                    existing.costNum = costNumInINR;
+                    existing.cost = formattedPerSeat;
+                    existing.targetCurrency = defaultTargetCurrency;
+                    existing.costBreakdown = 'Shared transport & fuel split evenly among confirmed travelers';
                     existing.note = summary;
                     existing.itineraryItems = itineraryItems;
+                    existing.imageUrl = pendingHostImageUrl;
+                    existing.imageName = pendingHostImageName;
+                    existing.imageAdjust = pendingHostImageUrl ? { ...pendingHostImageAdjust } : null;
 
                     const savedId = existing.id;
                     closeHostModal();
                     syncAllRouteViews();
                     openTripDetailModal(savedId);
-                    showToast(`Updated ${from} → ${to} (${seats} open seat${seats === 1 ? '' : 's'})`);
+                    showToast(`Updated ${from} → ${to} (${formattedPerSeat} · ${seats} open seat${seats === 1 ? '' : 's'})`);
                     return;
                 }
             }
@@ -3171,15 +3458,20 @@
                 dateLabel: formatShortDate(dateISO),
                 from, to, stops: [from, to],
                 mode: 'Co-Travel Route', seats, totalSeats: seats + 1,
-                costNum,
-                targetCurrency: targetCurr,
-                cost: `₹${costNum.toLocaleString('en-IN')}/seat`,
-                costBreakdown: `Shared split (${convertedCost}) evenly among confirmed travelers`,
+                costCurrency,
+                costAmount,
+                costNum: costNumInINR,
+                targetCurrency: defaultTargetCurrency,
+                cost: formattedPerSeat,
+                costBreakdown: 'Shared transport & fuel split evenly among confirmed travelers',
                 host: 'You (Host)', initials: currentUser ? currentUser.initials : 'YO', avatarBg: 'bg-emerald-500/25 text-emerald-200',
                 verified: true, vouches: 1, completedRoutes: ['New Verified Host'],
                 joinedTravelers: [],
                 note: summary,
-                itineraryItems
+                itineraryItems,
+                imageUrl: pendingHostImageUrl,
+                imageName: pendingHostImageName,
+                imageAdjust: pendingHostImageUrl ? { ...pendingHostImageAdjust } : null
             };
 
             ROUTES.unshift(newRoute);
@@ -3198,268 +3490,261 @@
 
             closeHostModal();
             executeSearch(from, to, true);
-            showToast(`Published ${from} → ${to} on ${formatShortDate(dateISO)} — live on radar & calendar!`);
+            showToast(`Published ${from} → ${to} (${formattedPerSeat}) on ${formatShortDate(dateISO)}!`);
         }
 
         function getRouteFullDetails(r) {
-            let itineraryItems = [];
+            const joinedTravelers = Array.isArray(r.joinedTravelers) ? r.joinedTravelers : [];
             if (Array.isArray(r.itineraryItems) && r.itineraryItems.length > 0) {
-                itineraryItems = r.itineraryItems;
-            } else if (r.stops && r.stops.length > 2) {
-                const midStops = r.stops.slice(1, -1).join(' → ');
-                itineraryItems = [
-                    {
-                        title: `Day 1: Depart ${r.from}`,
-                        description: `Early morning meetup at ${r.from} central hub (${r.dateLabel}). Gear check, route briefing, and highway departure.`
-                    },
-                    {
-                        title: `Day 2: Corridor Stops (${midStops})`,
-                        description: `Overland drive via ${midStops} with scenic photo breaks and flexible hop-in pickup points along the corridor.`
-                    },
-                    {
-                        title: `Final Leg: Arrive ${r.to}`,
-                        description: `Check-in at ${r.to}, local exploration, and transparent cost split (${r.costBreakdown}).`
-                    }
-                ];
-            } else {
-                itineraryItems = [
-                    {
-                        title: `Day 1: Departure from ${r.from}`,
-                        description: `Scheduled departure on ${r.dateLabel} from ${r.from} hub with shared fuel, highway tolls, and breakfast stop en route.`
-                    },
-                    {
-                        title: `Day 2: Arrival & Exploring ${r.to}`,
-                        description: `Arrive in ${r.to}, settle into stay/basecamp, and coordinate local activities with verified co-travelers.`
-                    },
-                    {
-                        title: `Final Day: Wrap-up & Onward Split`,
-                        description: `Final local highlights in ${r.to} followed by shared return or onward transfer (${r.costBreakdown}).`
-                    }
-                ];
+                return { itineraryItems: r.itineraryItems, joinedTravelers };
             }
 
-            return {
-                itineraryItems,
-                targetCurrency: r.targetCurrency || 'USD',
-                joinedTravelers: Array.isArray(r.joinedTravelers) ? r.joinedTravelers : []
-            };
-        }
-
-        function syncAllRouteViews() {
-            updateLivePulseCounters();
-            updateSidebarBadges();
-            renderTrendingRail();
-            renderTrendingDestinations();
-            if (activeSearch) {
-                activeSearch.tiers = computeThreeTierMatches(activeSearch.from, activeSearch.to, activeSearch.dateISO, activeSearch.flexDays);
-                renderMatchDrawer();
-            }
-            if (isCalendarOpen) renderCalendar();
-        }
-
-        function updateDetailCurrencyConversion(costNum, currencyCode) {
-            const dispEl = document.getElementById('detailConvertedCost');
-            const rateEl = document.getElementById('detailConversionRate');
-            if (!dispEl) return;
-            const { display, rateText } = formatConvertedINR(costNum, currencyCode);
-            dispEl.textContent = display;
-            if (rateEl) rateEl.textContent = rateText;
-        }
-
-        function simulateTravelerJoin(routeId) {
-            const r = ROUTES.find(item => item.id === routeId);
-            if (!r) return;
-            if (r.seats <= 0) {
-                showToast('All seats are already filled!');
-                return;
-            }
-            if (!Array.isArray(r.joinedTravelers)) r.joinedTravelers = [];
-            const demoNames = ['Maya Patel', 'Rohan Verma', 'Sofia Chen', 'Liam Brooks', 'Zara Ali', 'Kabir Das'];
-            const nextName = demoNames[r.joinedTravelers.length % demoNames.length];
-            r.joinedTravelers.push(nextName);
-            r.seats = Math.max(0, r.seats - 1);
-            syncAllRouteViews();
-            openTripDetailModal(routeId);
-            showToast(`${nextName} joined! Remaining open seats updated to ${r.seats}.`);
+            const midStops = (r.stops && r.stops.length > 2) ? r.stops.slice(1, -1).join(', ') : null;
+            const fallbackItems = [
+                {
+                    title: `Day 1: Depart ${r.from}`,
+                    description: `Morning meetup in ${r.from} (${r.dateLabel}). ${r.mode || 'Shared route'} check-in and luggage load-up.`
+                },
+                {
+                    title: midStops ? `Corridor Stops (${midStops})` : `Scenic Highway Leg to ${r.to}`,
+                    description: midStops
+                        ? `Planned stops along ${midStops} with flexible pickup/drop-off and shared highway fuel split.`
+                        : `Direct overland journey toward ${r.to} with coffee, viewpoints, and shared toll/fuel stops.`
+                },
+                {
+                    title: `Arrival in ${r.to} & Local Split`,
+                    description: r.costBreakdown || `Arrive in ${r.to} and split local stays, transport, or group activities.`
+                }
+            ];
+            return { itineraryItems: fallbackItems, joinedTravelers };
         }
 
         function openTripDetailModal(routeId) {
             const r = ROUTES.find(item => item.id === routeId);
             if (!r) return;
-            const full = getRouteFullDetails(r);
+
             const isReq = requestedRouteIds.has(r.id);
-            const isCreator = Boolean(r.isUserHosted || r.host === 'You (Host)');
-            const { display: convDisplay, rateText: convRateText } = formatConvertedINR(r.costNum || 1800, full.targetCurrency);
-            const joinedCount = full.joinedTravelers.length;
-            const isFull = r.seats <= 0;
+            const isOwner = Boolean(r.isUserHosted || r.host === 'You (Host)');
+            const full = getRouteFullDetails(r);
+            const baseCurrency = getRouteBaseCurrency(r);
+            const baseAmount = getRouteBaseAmount(r);
+            const totalSeats = Math.max(r.totalSeats || (r.seats + 1), r.seats + 1);
+            const totalEstimate = baseAmount * totalSeats;
+            const targetCurrency = (r.targetCurrency && CURRENCY_CONFIG[r.targetCurrency] && r.targetCurrency !== baseCurrency)
+                ? r.targetCurrency
+                : (baseCurrency === 'INR' ? 'USD' : 'INR');
 
-            const currencyOptionsHtml = Object.keys(INR_CURRENCY_RATES).map(code =>
-                `<option value="${code}" ${code === full.targetCurrency ? 'selected' : ''}>${code}</option>`
-            ).join('');
+            const convPerSeat = convertCurrency(baseAmount, baseCurrency, targetCurrency);
+            const convTotal = convertCurrency(totalEstimate, baseCurrency, targetCurrency);
 
-            const joinedChipsHtml = joinedCount > 0 ? `
-                <div class="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span class="text-slate-500">Joined Travelers (${joinedCount}):</span>
-                    ${full.joinedTravelers.map(name => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">✓ ${name}</span>`).join('')}
+            const currencyOptionsHtml = Object.keys(CURRENCY_CONFIG)
+                .filter(code => code !== baseCurrency)
+                .map(code => `<option value="${code}" ${code === targetCurrency ? 'selected' : ''}>${code} (${CURRENCY_CONFIG[code].symbol.trim()})</option>`)
+                .join('');
+
+            // Attached Cover Photo (preserving user adjustments)
+            let coverImageHtml = '';
+            if (r.imageUrl) {
+                const { objectClass, inlineStyle } = getImageAdjustStyle(r.imageAdjust);
+                coverImageHtml = `
+                    <div class="mb-5 rounded-xl overflow-hidden border border-white/[0.1] bg-[#04070E] h-48 sm:h-56 relative">
+                        <img src="${escapeHtml(r.imageUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}"
+                            class="w-full h-full ${objectClass} block"
+                            style="${inlineStyle}"
+                            onerror="this.src='https://placehold.co/800x360/0E1525/34D399?text=Trip+Cover+Photo'">
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#04070E]/85 to-transparent"></div>
+                        <span class="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-semibold text-slate-200">
+                            ${escapeHtml(r.imageName || 'Trip Cover Photo')}
+                        </span>
+                    </div>
+                `;
+            }
+
+            // Row-wise Itinerary HTML
+            const itineraryRowsHtml = full.itineraryItems.map((item, idx) => `
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-start rounded-xl bg-[#0E1525]/80 border border-white/[0.07] p-3">
+                    <div class="sm:col-span-4 flex items-start gap-2">
+                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 shrink-0 mt-0.5">${String(idx + 1).padStart(2, '0')}</span>
+                        <span class="text-xs font-bold text-white leading-snug">${escapeHtml(item.title)}</span>
+                    </div>
+                    <div class="sm:col-span-8 text-xs text-slate-300 leading-relaxed sm:border-l sm:border-white/[0.07] sm:pl-3">
+                        ${escapeHtml(item.description)}
+                    </div>
                 </div>
-            ` : '';
+            `).join('');
+
+            // Joined Travelers Chips
+            const joinedChipsHtml = full.joinedTravelers.length > 0
+                ? `
+                    <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06] text-[11px]">
+                        <span class="text-slate-500">Confirmed Co-Travelers:</span>
+                        ${full.joinedTravelers.map(name => `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">${escapeHtml(name)}</span>`).join('')}
+                    </div>
+                `
+                : '';
 
             const body = document.getElementById('tripDetailBody');
             body.innerHTML = `
-                <div class="flex items-start justify-between gap-3 mb-5">
+                <div class="flex items-start justify-between gap-3 mb-4">
                     <div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-2">
-                            ${r.dateLabel} · ${r.dateISO}
-                        </span>
-                        <h3 class="font-display text-2xl font-extrabold text-white">${r.from} → ${r.to}</h3>
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                ${escapeHtml(r.dateLabel)}
+                            </span>
+                            ${isOwner ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Your Hosted Route</span>' : ''}
+                        </div>
+                        <h3 class="font-display text-2xl font-extrabold text-white">${escapeHtml(r.from)} → ${escapeHtml(r.to)}</h3>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        ${isCreator ? `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${isOwner ? `
                             <button type="button" onclick="openEditRouteModal('${r.id}')"
-                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-semibold transition-all">
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-emerald-500/20 border border-white/[0.12] hover:border-emerald-500/40 text-xs font-semibold text-white hover:text-emerald-300 transition-all">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/>
                                 </svg>
                                 <span>Edit Trip</span>
                             </button>
                         ` : ''}
-                        <button onclick="closeTripDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07]">
+                        <button onclick="closeTripDetailModal()" aria-label="Close trip details" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07] transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
                     </div>
                 </div>
 
-                <!-- Core Creation Specs Grid (From, To, Departure Date, Open Seats) -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-2.5">
+                ${coverImageHtml}
+
+                <!-- Core Trip Fields Grid (Matches Host a Route) -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">From City</span>
-                        <span class="text-xs font-bold text-white mt-0.5 block truncate">${r.from}</span>
+                        <span class="block text-sm font-bold text-white mt-0.5 truncate">${escapeHtml(r.from)}</span>
                     </div>
-                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-2.5">
+                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">To City</span>
-                        <span class="text-xs font-bold text-white mt-0.5 block truncate">${r.to}</span>
+                        <span class="block text-sm font-bold text-white mt-0.5 truncate">${escapeHtml(r.to)}</span>
                     </div>
-                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-2.5">
-                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Departure</span>
-                        <span class="text-xs font-bold text-white mt-0.5 block truncate">${r.dateLabel}</span>
+                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3">
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Departure Date</span>
+                        <span class="block text-sm font-bold text-white mt-0.5">${escapeHtml(r.dateISO || r.dateLabel)}</span>
                     </div>
-                    <div class="rounded-xl bg-[#070B14] border ${isFull ? 'border-amber-500/35' : 'border-emerald-500/25'} p-2.5">
+                    <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Open Seats</span>
-                        <span class="text-xs font-bold ${isFull ? 'text-amber-300' : 'text-emerald-400'} mt-0.5 block">${r.seats} of ${r.totalSeats} left</span>
+                        <span class="block text-sm font-bold ${r.seats > 0 ? 'text-emerald-400' : 'text-amber-400'} mt-0.5">${r.seats} of ${totalSeats} open</span>
                     </div>
                 </div>
 
-                <!-- Route Stops Stepper -->
+                <!-- User-Selected Currency Cost Split, Total Estimate & Live Converter -->
+                <div class="rounded-xl bg-emerald-500/[0.08] border border-emerald-500/25 p-4 mb-4 space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <span class="block text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Est. Cost Split (${baseCurrency})</span>
+                            <span class="block text-xs text-slate-400 mt-0.5">${escapeHtml(r.costBreakdown || 'Shared transport & expenses split evenly')}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="block font-display text-xl font-extrabold text-white leading-tight">${formatCurrencyAmount(baseAmount, baseCurrency)}<span class="text-xs font-semibold text-slate-300">/seat</span></span>
+                            <span class="block text-[11px] font-semibold text-emerald-300 mt-0.5">Total Est. (${totalSeats} seats): ${formatCurrencyAmount(totalEstimate, baseCurrency)} ${baseCurrency}</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2">
+                            <label for="detailConvSelect" class="text-[11px] font-semibold text-slate-300 shrink-0">Convert to:</label>
+                            <select id="detailConvSelect"
+                                onchange="updateDetailCurrencyConversion('${r.id}', ${baseAmount}, '${baseCurrency}', ${totalSeats}, this.value)"
+                                class="bg-[#070B14] border border-white/[0.12] focus:border-emerald-400 rounded-lg px-2.5 py-1 text-xs font-semibold text-white focus:outline-none cursor-pointer">
+                                ${currencyOptionsHtml}
+                            </select>
+                        </div>
+                        <div class="sm:text-right">
+                            <div class="text-xs font-bold text-white">
+                                <span id="detailConvPerSeat">${convPerSeat.display}</span><span class="text-[11px] font-normal text-slate-400"> /seat</span>
+                                <span class="text-slate-600 mx-1">·</span>
+                                <span class="text-emerald-300">Total: <span id="detailConvTotal">${convTotal.display}</span></span>
+                            </div>
+                            <span id="detailConvRate" class="block text-[10px] text-slate-400">${convPerSeat.rateText}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Planned Route Corridor -->
                 <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 mb-4">
                     <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Planned Route Corridor</span>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
                         ${r.stops.map((s, idx) => `
-                            <span class="px-2.5 py-1 rounded-lg ${idx === 0 || idx === r.stops.length - 1 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-white/[0.05] text-slate-300'}">${s}</span>
+                            <span class="px-2.5 py-1 rounded-lg ${idx === 0 || idx === r.stops.length - 1 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-white/[0.05] text-slate-300'}">${escapeHtml(s)}</span>
                             ${idx < r.stops.length - 1 ? '<span class="text-slate-600">→</span>' : ''}
                         `).join('')}
                     </div>
                 </div>
 
-                <!-- Est. Cost Split (₹) + Live Currency Converter -->
-                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4 mb-4 space-y-2.5">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <span class="block text-[11px] font-semibold text-emerald-300">Est. Cost Split (₹)</span>
-                            <span class="text-xs text-slate-400">${r.costBreakdown}</span>
-                        </div>
-                        <span class="font-display text-lg font-extrabold text-white shrink-0">${r.cost}</span>
-                    </div>
-                    <div class="pt-2.5 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-2">
-                            <label for="detailCurrencySelect" class="text-slate-300 font-medium">Convert to:</label>
-                            <select id="detailCurrencySelect" onchange="updateDetailCurrencyConversion(${r.costNum || 1800}, this.value)"
-                                class="bg-[#070B14] border border-white/[0.12] rounded-lg px-2 py-1 text-xs font-semibold text-white focus:border-emerald-500 focus:outline-none">
-                                ${currencyOptionsHtml}
-                            </select>
-                            <span id="detailConversionRate" class="text-[11px] text-slate-400 hidden sm:inline">${convRateText}</span>
-                        </div>
-                        <span id="detailConvertedCost" class="font-display font-bold text-emerald-300 bg-[#070B14]/80 border border-emerald-500/30 px-2.5 py-1 rounded-lg">${convDisplay}</span>
-                    </div>
-                </div>
-
                 <!-- Trip Summary -->
-                <div class="mb-4">
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 mb-4">
                     <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Trip Summary</span>
-                    <p class="text-sm text-slate-200 leading-relaxed bg-[#070B14] rounded-xl p-3.5 border border-white/[0.07]">"${escapeHtml(r.note)}"</p>
+                    <p class="text-sm text-slate-200 leading-relaxed">${escapeHtml(r.note || 'No additional summary provided.')}</p>
                 </div>
 
-                <!-- Row-Wise Trip Itinerary & Paired Item Descriptions -->
-                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-4 mb-4 space-y-2.5">
+                <!-- Row-Wise Trip Itinerary & Item Descriptions -->
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 mb-4 space-y-2.5">
                     <div class="flex items-center justify-between">
-                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Trip Itinerary &amp; Item Descriptions</span>
-                        <span class="text-[10px] font-semibold text-slate-500">${full.itineraryItems.length} stop${full.itineraryItems.length === 1 ? '' : 's'}</span>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Trip Itinerary &amp; Descriptions</span>
+                        <span class="text-[10px] font-semibold text-emerald-400">${full.itineraryItems.length} stop${full.itineraryItems.length === 1 ? '' : 's'}</span>
                     </div>
-                    <div class="hidden sm:grid sm:grid-cols-12 gap-3 px-2.5 pb-1 border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <div class="hidden sm:grid sm:grid-cols-12 gap-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         <div class="sm:col-span-4">Itinerary Item</div>
-                        <div class="sm:col-span-8">Item Description</div>
+                        <div class="sm:col-span-8 pl-3">Item Description</div>
                     </div>
                     <div class="space-y-2">
-                        ${full.itineraryItems.map((item, idx) => `
-                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-start rounded-xl bg-[#0E1525]/80 border border-white/[0.06] p-3">
-                                <div class="sm:col-span-4 flex items-start gap-2">
-                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300 shrink-0 mt-0.5">${String(idx + 1).padStart(2, '0')}</span>
-                                    <span class="text-xs font-bold text-white leading-snug">${escapeHtml(item.title)}</span>
-                                </div>
-                                <div class="sm:col-span-8 text-xs text-slate-300 leading-relaxed sm:border-l sm:border-white/[0.06] sm:pl-3">
-                                    ${escapeHtml(item.description)}
-                                </div>
-                            </div>
-                        `).join('')}
+                        ${itineraryRowsHtml}
                     </div>
                 </div>
 
-                <!-- Host Trust Trail & Joined Travelers -->
+                <!-- Host Trust Trail & Joined Co-Travelers -->
                 <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-4 mb-5 space-y-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full ${r.avatarBg} border border-white/10 flex items-center justify-center font-bold text-sm">${r.initials}</div>
-                        <div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-sm font-bold text-white">${r.host}</span>
-                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ ID Verified</span>
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full ${r.avatarBg} border border-white/10 flex items-center justify-center font-bold text-sm">${escapeHtml(r.initials)}</div>
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-bold text-white">${escapeHtml(r.host)}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ ID Verified</span>
+                                </div>
+                                <p class="text-xs text-slate-400">${r.vouches} vouches from completed co-travelers</p>
                             </div>
-                            <p class="text-xs text-slate-400">${r.vouches} vouches from completed co-travelers</p>
                         </div>
+                        ${isOwner && r.seats > 0 ? `
+                            <button type="button" onclick="simulateTravelerJoin('${r.id}')"
+                                class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[11px] font-semibold transition-all active:scale-95">
+                                + Simulate Traveler Join
+                            </button>
+                        ` : ''}
                     </div>
                     <div class="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span class="text-slate-500">Completed Trust Trail:</span>
-                        ${r.completedRoutes.map(cr => `<span class="px-2 py-0.5 rounded bg-white/[0.04] text-slate-300 border border-white/[0.06]">✓ ${cr}</span>`).join('')}
+                        ${(r.completedRoutes || []).map(cr => `<span class="px-2 py-0.5 rounded bg-white/[0.04] text-slate-300 border border-white/[0.06]">✓ ${escapeHtml(cr)}</span>`).join('')}
                     </div>
                     ${joinedChipsHtml}
                 </div>
 
                 <!-- Action CTA -->
-                <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div class="text-xs text-slate-400">
-                        <strong class="${isFull ? 'text-amber-300' : 'text-white'}">${r.seats} of ${r.totalSeats}</strong> seats open · Escrow protected
+                        <strong class="text-white">${r.seats} of ${totalSeats}</strong> seats open · Auto-updated live
                     </div>
-                    <div class="flex items-center gap-2">
-                        ${isCreator ? `
-                            <button type="button" onclick="simulateTravelerJoin('${r.id}')" ${isFull ? 'disabled' : ''}
-                                class="px-3.5 py-2.5 rounded-xl font-semibold text-xs border transition-all ${isFull
-                                    ? 'bg-white/[0.03] text-slate-500 border-white/[0.06] cursor-not-allowed'
-                                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border-white/[0.12]'}">
-                                ${isFull ? 'Trip Full' : '+ Simulate Traveler Join'}
-                            </button>
-                            <button type="button" onclick="openEditRouteModal('${r.id}')"
-                                class="px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 transition-all">
-                                Edit Trip
-                            </button>
-                        ` : `
-                            <button onclick="toggleSeatRequest('${r.id}')" ${(!isReq && isFull) ? 'disabled' : ''}
-                                class="px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${isReq
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40'
-                                    : (isFull
-                                        ? 'bg-white/[0.05] text-slate-500 border border-white/[0.08] cursor-not-allowed'
-                                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25')}">
-                                ${isReq ? 'Seat Joined ✓ (Withdraw)' : (isFull ? 'No Seats Left' : 'Request to Join')}
-                            </button>
-                        `}
-                    </div>
+                    ${isOwner ? `
+                        <button type="button" onclick="openEditRouteModal('${r.id}')"
+                            class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all active:scale-95">
+                            Edit Route Details
+                        </button>
+                    ` : `
+                        <button type="button" onclick="toggleSeatRequest('${r.id}')" ${r.seats <= 0 && !isReq ? 'disabled' : ''}
+                            class="px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${isReq
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40'
+                                : (r.seats <= 0
+                                    ? 'bg-slate-800 text-slate-500 border border-white/[0.08] cursor-not-allowed'
+                                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 active:scale-95')}">
+                            ${isReq ? 'Seat Requested ✓ (Withdraw)' : (r.seats <= 0 ? 'Route Full (0 Seats Left)' : 'Request to Join')}
+                        </button>
+                    `}
                 </div>
             `;
 
@@ -3476,30 +3761,79 @@
             const r = ROUTES.find(item => item.id === routeId);
             if (!r) return;
             if (!Array.isArray(r.joinedTravelers)) r.joinedTravelers = [];
-            const travelerLabel = currentUser ? currentUser.name : 'You';
+            const myName = currentUser ? currentUser.name : 'You';
 
             if (requestedRouteIds.has(routeId)) {
                 requestedRouteIds.delete(routeId);
-                r.seats = Math.min(r.totalSeats, r.seats + 1);
-                r.joinedTravelers = r.joinedTravelers.filter(name => name !== travelerLabel);
-                showToast(`Seat withdrawn — ${r.seats} open seat${r.seats === 1 ? '' : 's'} remaining`);
+                const maxOpen = Math.max((r.totalSeats || 4) - 1, r.seats + 1);
+                r.seats = Math.min(maxOpen, r.seats + 1);
+                r.joinedTravelers = r.joinedTravelers.filter(n => n !== myName);
+                showToast(`Seat request withdrawn · ${r.seats} seat${r.seats === 1 ? '' : 's'} now open`);
             } else {
                 if (r.seats <= 0) {
-                    showToast('Sorry, this route has no open seats left');
+                    showToast('No open seats left on this route');
                     return;
                 }
                 requestedRouteIds.add(routeId);
                 r.seats = Math.max(0, r.seats - 1);
-                if (!r.joinedTravelers.includes(travelerLabel)) {
-                    r.joinedTravelers.push(travelerLabel);
+                if (!r.joinedTravelers.includes(myName)) {
+                    r.joinedTravelers.push(myName);
                 }
-                showToast(`Seat joined! Remaining seats auto-updated to ${r.seats}.`);
+                showToast(`Seat confirmed! Remaining seats updated to ${r.seats}.`);
             }
+
             syncAllRouteViews();
             openTripDetailModal(routeId);
         }
 
-        // Auth Icon & Unified Log in / Sign up Modal
+        function simulateTravelerJoin(routeId) {
+            const r = ROUTES.find(item => item.id === routeId);
+            if (!r) return;
+            if (r.seats <= 0) {
+                showToast('All open seats are already filled!');
+                return;
+            }
+            if (!Array.isArray(r.joinedTravelers)) r.joinedTravelers = [];
+            const demoPool = ['Meera K.', 'Rohan S.', 'Kabir D.', 'Aanya P.', 'Dev M.', 'Tara R.'];
+            const nextName = demoPool.find(n => !r.joinedTravelers.includes(n)) || `Traveler #${r.joinedTravelers.length + 1}`;
+            r.joinedTravelers.push(nextName);
+            r.seats = Math.max(0, r.seats - 1);
+
+            syncAllRouteViews();
+            openTripDetailModal(routeId);
+            showToast(`${nextName} joined! Remaining open seats updated to ${r.seats}.`);
+        }
+
+        function syncAllRouteViews() {
+            updateLivePulseCounters();
+            updateSidebarBadges();
+            renderTrendingRail();
+            renderTrendingDestinations();
+            if (activeSearch) {
+                activeSearch.tiers = computeThreeTierMatches(activeSearch.from, activeSearch.to, activeSearch.dateISO, activeSearch.flexDays);
+                renderMatchDrawer();
+            }
+            if (isCalendarOpen) {
+                renderCalendar();
+            }
+        }
+
+        function updateDetailCurrencyConversion(routeId, baseAmount, baseCurrency, totalSeats, targetCurrency) {
+            const route = ROUTES.find(item => item.id === routeId);
+            if (route) route.targetCurrency = targetCurrency;
+
+            const convPerSeat = convertCurrency(baseAmount, baseCurrency, targetCurrency);
+            const convTotal = convertCurrency(baseAmount * totalSeats, baseCurrency, targetCurrency);
+
+            const perSeatEl = document.getElementById('detailConvPerSeat');
+            const totalEl = document.getElementById('detailConvTotal');
+            const rateEl = document.getElementById('detailConvRate');
+            if (perSeatEl) perSeatEl.textContent = convPerSeat.display;
+            if (totalEl) totalEl.textContent = convTotal.display;
+            if (rateEl) rateEl.textContent = convPerSeat.rateText;
+        }
+
+        // Auth Modal & Unified Top-Right Icon
         function handleAuthIconClick() {
             if (currentUser) {
                 openProfileModal();
@@ -3508,104 +3842,101 @@
             }
         }
 
-        function setAuthMode(mode) {
-            currentAuthMode = mode === 'signup' ? 'signup' : 'login';
-            const loginTab = document.getElementById('authTab-login');
-            const signupTab = document.getElementById('authTab-signup');
-            const titleEl = document.getElementById('authModalTitle');
-            const subEl = document.getElementById('authModalSubtitle');
-            const nameField = document.getElementById('authNameField');
-            const nameInput = document.getElementById('authFullName');
-            const submitBtn = document.getElementById('authSubmitBtn');
-            const footerPrompt = document.getElementById('authFooterPrompt');
-
-            if (currentAuthMode === 'signup') {
-                signupTab.className = 'py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 transition-all';
-                loginTab.className = 'py-2 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
-                titleEl.textContent = 'Create your Viaco account';
-                subEl.textContent = 'Sign up in seconds to verify your ID, request seats, or host live routes.';
-                nameField.classList.remove('hidden');
-                nameInput.required = true;
-                submitBtn.textContent = 'Sign up';
-                footerPrompt.innerHTML = 'Already have an account? <button type="button" onclick="setAuthMode(\'login\')" class="text-emerald-400 hover:text-emerald-300 font-semibold">Log in</button>';
-            } else {
-                loginTab.className = 'py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 transition-all';
-                signupTab.className = 'py-2 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
-                titleEl.textContent = 'Log in to Viaco';
-                subEl.textContent = 'Welcome back. Log in to verify your ID, request seats, or host your own route.';
-                nameField.classList.add('hidden');
-                nameInput.required = false;
-                submitBtn.textContent = 'Log in';
-                footerPrompt.innerHTML = 'New to Viaco? <button type="button" onclick="setAuthMode(\'signup\')" class="text-emerald-400 hover:text-emerald-300 font-semibold">Create an account</button>';
-            }
-        }
-
         function openLoginModal(mode = 'login') {
             setAuthMode(mode);
             const m = document.getElementById('loginModal');
             m.classList.remove('hidden'); m.classList.add('flex');
         }
+
         function closeLoginModal() {
             const m = document.getElementById('loginModal');
             m.classList.add('hidden'); m.classList.remove('flex');
         }
 
+        function setAuthMode(mode) {
+            currentAuthMode = mode === 'signup' ? 'signup' : 'login';
+            const isSignup = currentAuthMode === 'signup';
+
+            const tabLogin = document.getElementById('authTab-login');
+            const tabSignup = document.getElementById('authTab-signup');
+            const nameField = document.getElementById('authNameField');
+            const nameInput = document.getElementById('authFullName');
+            const title = document.getElementById('authModalTitle');
+            const sub = document.getElementById('authModalSubtitle');
+            const submitBtn = document.getElementById('authSubmitBtn');
+            const footer = document.getElementById('authFooterPrompt');
+
+            const activeTabClass = 'py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 transition-all';
+            const idleTabClass = 'py-2 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
+
+            if (tabLogin) tabLogin.className = isSignup ? idleTabClass : activeTabClass;
+            if (tabSignup) tabSignup.className = isSignup ? activeTabClass : idleTabClass;
+            if (nameField) nameField.classList.toggle('hidden', !isSignup);
+            if (nameInput) nameInput.required = isSignup;
+            if (title) title.textContent = isSignup ? 'Create your Viaco account' : 'Log in to Viaco';
+            if (sub) sub.textContent = isSignup
+                ? 'Join verified travelers on the live radar, request open seats, or host your own leg.'
+                : 'Welcome back. Log in to verify your ID, request seats, or host your own route.';
+            if (submitBtn) submitBtn.textContent = isSignup ? 'Create Account' : 'Log in';
+            if (footer) {
+                footer.innerHTML = isSignup
+                    ? `Already have an account? <button type="button" onclick="setAuthMode('login')" class="text-emerald-400 hover:text-emerald-300 font-semibold">Log in</button>`
+                    : `New to Viaco? <button type="button" onclick="setAuthMode('signup')" class="text-emerald-400 hover:text-emerald-300 font-semibold">Create an account</button>`;
+            }
+        }
+
         function updateHeaderAuthIcon() {
             const btn = document.getElementById('loginNavBtn');
-            if (!btn) return;
+            const statusEl = document.getElementById('sidebarUserStatus');
+            const profileLbl = document.getElementById('sidebarProfileLabel');
+
             if (currentUser) {
-                btn.title = `${currentUser.name} · View Profile`;
-                btn.setAttribute('aria-label', `${currentUser.name} Profile`);
-                btn.className = 'relative flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-300 font-bold text-xs transition-all active:scale-95';
-                btn.innerHTML = `
-                    <span>${currentUser.initials}</span>
-                    <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#070B14]"></span>
-                `;
+                if (btn) {
+                    btn.title = `${currentUser.name} · View Profile`;
+                    btn.setAttribute('aria-label', `${currentUser.name} Profile`);
+                    btn.innerHTML = `
+                        <span class="font-display text-xs font-extrabold text-emerald-300">${escapeHtml(currentUser.initials)}</span>
+                        <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]"></span>
+                    `;
+                }
+                if (statusEl) statusEl.textContent = currentUser.name;
+                if (profileLbl) profileLbl.textContent = currentUser.name.split(' ')[0];
             } else {
-                btn.title = 'Log in / Sign up';
-                btn.setAttribute('aria-label', 'Log in or Sign up');
-                btn.className = 'relative flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.1] hover:border-emerald-500/45 text-slate-200 hover:text-emerald-300 transition-all active:scale-95';
-                btn.innerHTML = `
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-                    </svg>
-                `;
+                if (btn) {
+                    btn.title = 'Log in / Sign up';
+                    btn.setAttribute('aria-label', 'Log in or Sign up');
+                    btn.innerHTML = `
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                        </svg>
+                    `;
+                }
+                if (statusEl) statusEl.textContent = 'Guest Explorer';
+                if (profileLbl) profileLbl.textContent = 'Profile';
             }
         }
 
         function handleLoginSubmit(e) {
             e.preventDefault();
             const email = document.getElementById('loginEmail').value.trim();
-            const fullNameInput = document.getElementById('authFullName').value.trim();
-            const handle = (currentAuthMode === 'signup' && fullNameInput) ? fullNameInput : email.split('@')[0];
-            const initials = handle
-                .split(/\s+/)
-                .map(part => part[0] || '')
-                .join('')
-                .slice(0, 2)
-                .toUpperCase() || 'VI';
+            const rawName = document.getElementById('authFullName').value.trim();
+            const fallbackName = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+            const name = (currentAuthMode === 'signup' && rawName) ? rawName : fallbackName;
+            const parts = name.split(/\s+/).filter(Boolean);
+            const initials = parts.length >= 2
+                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                : name.slice(0, 2).toUpperCase();
 
-            currentUser = { name: handle, email, initials };
-            closeLoginModal();
+            currentUser = { name, email, initials };
             updateHeaderAuthIcon();
-
-            const statusEl = document.getElementById('sidebarUserStatus');
-            const profLabel = document.getElementById('sidebarProfileLabel');
-            if (statusEl) statusEl.textContent = handle;
-            if (profLabel) profLabel.textContent = handle;
-
-            showToast(currentAuthMode === 'signup'
-                ? `Welcome to Viaco, ${handle}! Account created.`
-                : `Welcome back, ${handle}! Signed in.`);
+            closeLoginModal();
+            document.getElementById('authForm').reset();
+            showToast(currentAuthMode === 'signup' ? `Welcome to Viaco, ${name}!` : `Signed in as ${name}`);
         }
 
         function signOutUser() {
             currentUser = null;
             updateHeaderAuthIcon();
-            const statusEl = document.getElementById('sidebarUserStatus');
-            const profLabel = document.getElementById('sidebarProfileLabel');
-            if (statusEl) statusEl.textContent = 'Guest Explorer';
-            if (profLabel) profLabel.textContent = 'Profile';
             closeProfileModal();
             showToast('Signed out');
         }
@@ -3620,164 +3951,105 @@
             toastTimer = setTimeout(() => el.classList.add('translate-y-24', 'opacity-0'), 3000);
         }
 
+        // Global Escape Key Handler
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            closeCalendarPopover();
+            closeSidebar();
+            closeMatchDrawer();
+            closeHostModal();
+            closeTripDetailModal();
+            closeLoginModal();
+            closeMessagesModal();
+            closeTripsModal();
+            closeProfileModal();
+        });
+
         // ------------------------------------------------------------------
-        // 10. FLIGHTRADAR24-STYLE INTERACTIVE CANVAS ENGINE
+        // 10. FLIGHTRADAR24-STYLE INTERACTIVE CANVAS ENGINE (PAN & ZOOM)
         // ------------------------------------------------------------------
         const canvas = document.getElementById('radarCanvas');
         const ctx = canvas.getContext('2d');
         const tooltipEl = document.getElementById('mapTooltip');
 
-        function setMapRegion(region) {
-            mapRegion = region;
-            const continentBtn = document.getElementById('regionBtn-continent');
-            const globalBtn = document.getElementById('regionBtn-global');
+        function updateZoomBadge() {
+            const badge = document.getElementById('mapZoomLevelBadge');
+            if (badge) badge.textContent = `${mapZoom.toFixed(1)}x`;
+        }
 
-            if (region === 'continent') {
-                continentBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
-                globalBtn.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
+        function clampMapPan(w, h) {
+            const maxX = Math.max(220, w * (mapZoom * 0.65));
+            const maxY = Math.max(160, h * (mapZoom * 0.65));
+            mapPanX = Math.max(-maxX, Math.min(maxX, mapPanX));
+            mapPanY = Math.max(-maxY, Math.min(maxY, mapPanY));
+        }
+
+        function zoomMapBy(factor, anchorX = null, anchorY = null) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width || 1;
+            const h = rect.height || 1;
+            const prevZoom = mapZoom;
+            const nextZoom = Math.max(0.75, Math.min(5.0, prevZoom * factor));
+            if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+
+            const cx = w / 2;
+            const cy = h / 2;
+            const ax = anchorX !== null ? anchorX : cx;
+            const ay = anchorY !== null ? anchorY : cy;
+            const ratio = nextZoom / prevZoom;
+
+            mapPanX = (ax - cx) - ((ax - cx) - mapPanX) * ratio;
+            mapPanY = (ay - cy) - ((ay - cy) - mapPanY) * ratio;
+            mapZoom = nextZoom;
+            clampMapPan(w, h);
+            updateZoomBadge();
+        }
+
+        function resetMapCamera(notify = false) {
+            mapZoom = 1.0;
+            mapPanX = 0;
+            mapPanY = 0;
+            updateZoomBadge();
+            if (notify) showToast('Map view recentered');
+        }
+
+        function setMapRegion(region) {
+            mapRegion = region === 'global' ? 'global' : 'continent';
+            const contBtn = document.getElementById('regionBtn-continent');
+            const globBtn = document.getElementById('regionBtn-global');
+            const contSelect = document.getElementById('continentSelect');
+
+            const activeBtn = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
+            const idleBtn = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
+
+            if (mapRegion === 'continent') {
+                if (contBtn) contBtn.className = activeBtn;
+                if (globBtn) globBtn.className = idleBtn;
+                if (contSelect) contSelect.classList.remove('hidden');
             } else {
-                globalBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
-                continentBtn.className = 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white border border-transparent transition-all';
-                closeContinentDropdown();
+                if (globBtn) globBtn.className = activeBtn;
+                if (contBtn) contBtn.className = idleBtn;
+                if (contSelect) contSelect.classList.add('hidden');
             }
+
             resetMapCamera(false);
-            updateContinentFilterUI();
             renderTrendingDestinations();
         }
 
-        function toggleContinentDropdown(e) {
-            if (e) e.stopPropagation();
-            if (mapRegion !== 'continent') {
-                setMapRegion('continent');
-            }
-            isContinentDropdownOpen = !isContinentDropdownOpen;
-            const dd = document.getElementById('continentDropdown');
-            const chev = document.getElementById('continentMultiChevron');
-            const trig = document.getElementById('continentMultiTrigger');
-            if (dd) dd.classList.toggle('hidden', !isContinentDropdownOpen);
-            if (chev) chev.classList.toggle('rotate-180', isContinentDropdownOpen);
-            if (trig) trig.setAttribute('aria-expanded', String(isContinentDropdownOpen));
-        }
-
-        function closeContinentDropdown() {
-            isContinentDropdownOpen = false;
-            const dd = document.getElementById('continentDropdown');
-            const chev = document.getElementById('continentMultiChevron');
-            const trig = document.getElementById('continentMultiTrigger');
-            if (dd) dd.classList.add('hidden');
-            if (chev) chev.classList.remove('rotate-180');
-            if (trig) trig.setAttribute('aria-expanded', 'false');
-        }
-
-        function toggleContinentSelection(continentKey) {
-            if (selectedContinents.has(continentKey)) {
-                selectedContinents.delete(continentKey);
-            } else {
-                selectedContinents.add(continentKey);
-            }
+        function setMapContinent(continent) {
+            if (!CONTINENT_META[continent]) return;
+            selectedContinent = continent;
+            const contSelect = document.getElementById('continentSelect');
+            if (contSelect) contSelect.value = continent;
             if (mapRegion !== 'continent') {
                 setMapRegion('continent');
                 return;
             }
             resetMapCamera(false);
-            updateContinentFilterUI();
             renderTrendingDestinations();
-        }
-
-        function clearContinentFilters() {
-            selectedContinents.clear();
-            resetMapCamera(false);
-            updateContinentFilterUI();
-            renderTrendingDestinations();
-            showToast('Continent filters cleared — showing all continents');
-        }
-
-        function updateContinentFilterUI() {
-            const labelEl = document.getElementById('continentMultiLabel');
-            const countEl = document.getElementById('continentSelectedCount');
-            const listEl = document.getElementById('continentOptionsList');
-            const clearBtn = document.getElementById('clearContinentFilterBtn');
-            const continentMultiWrapper = document.getElementById('continentMultiWrapper');
-            const chipsBar = document.getElementById('selectedContinentsBar');
-
-            const isContinentMode = (mapRegion === 'continent');
-            const selectedArr = Array.from(selectedContinents);
-
-            // Show multi-select dropdown & Clear Filter ONLY in Continent View
-            if (continentMultiWrapper) {
-                continentMultiWrapper.classList.toggle('hidden', !isContinentMode);
-            }
-            if (clearBtn) {
-                if (!isContinentMode) {
-                    clearBtn.className = 'hidden';
-                } else if (selectedArr.length > 0) {
-                    clearBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-red-500/20 text-slate-200 hover:text-red-300 border border-white/[0.12] hover:border-red-500/35 text-xs font-medium transition-all active:scale-95';
-                } else {
-                    clearBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-slate-500 hover:text-slate-300 border border-white/[0.06] text-xs font-medium transition-all active:scale-95';
-                }
-            }
-
-            // Show ALL selected continent names in the button label
-            if (labelEl) {
-                if (selectedArr.length === 0) {
-                    labelEl.textContent = 'All Continents';
-                } else {
-                    labelEl.textContent = selectedArr.map(k => CONTINENT_META[k]?.label || k).join(', ');
-                }
-            }
-
-            // Render individual removable badges for all selected continents below the toggle bar
-            if (chipsBar) {
-                if (!isContinentMode || selectedArr.length === 0) {
-                    chipsBar.classList.add('hidden');
-                    chipsBar.innerHTML = '';
-                } else {
-                    chipsBar.classList.remove('hidden');
-                    chipsBar.innerHTML = selectedArr.map(key => {
-                        const label = CONTINENT_META[key]?.label || key;
-                        return `
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0A101D]/90 backdrop-blur-md border border-emerald-500/35 text-emerald-300 text-[11px] font-semibold shadow-md">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                <span>${label}</span>
-                                <button type="button" onclick="toggleContinentSelection('${key}')" aria-label="Remove ${label}"
-                                    class="ml-0.5 text-slate-400 hover:text-white leading-none transition-colors">✕</button>
-                            </span>
-                        `;
-                    }).join('');
-                }
-            }
-
-            if (countEl) {
-                countEl.textContent = `${selectedArr.length} selected`;
-            }
-
-            if (listEl) {
-                listEl.innerHTML = Object.entries(CONTINENT_META).map(([key, meta]) => {
-                    const checked = selectedContinents.has(key);
-                    const routeCount = ROUTES.filter(r => {
-                        const c1 = CITIES[r.from]?.continent;
-                        const c2 = CITIES[r.to]?.continent;
-                        return c1 === key || c2 === key;
-                    }).length;
-
-                    return `
-                        <button type="button" onclick="toggleContinentSelection('${key}')"
-                            class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors ${checked ? 'bg-emerald-500/15 text-emerald-200' : 'text-slate-300 hover:bg-white/[0.06]'}">
-                            <span class="flex items-center gap-2 min-w-0">
-                                <span class="w-4 h-4 rounded flex items-center justify-center border ${checked ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-white/20 bg-[#070B14]'}">
-                                    ${checked ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
-                                </span>
-                                <span class="font-medium truncate">${meta.label}</span>
-                            </span>
-                            <span class="text-[10px] text-slate-500 shrink-0">${routeCount}</span>
-                        </button>
-                    `;
-                }).join('');
-            }
         }
 
         function resizeCanvas() {
-            if (!canvas || !canvas.parentElement) return;
             const rect = canvas.parentElement.getBoundingClientRect();
             const dpr = window.devicePixelRatio || 1;
             canvas.width = rect.width * dpr;
@@ -3785,86 +4057,32 @@
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         window.addEventListener('resize', resizeCanvas);
+        if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+            new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
+        }
 
         function getBounds() {
-            if (mapRegion === 'global' || selectedContinents.size === 0) {
-                return { minLat: -52, maxLat: 64, minLng: -135, maxLng: 165 };
+            if (mapRegion === 'global') {
+                return { minLat: -52, maxLat: 66, minLng: -140, maxLng: 178 };
             }
-            let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-            selectedContinents.forEach(key => {
-                const b = CONTINENT_META[key]?.bounds;
-                if (!b) return;
-                minLat = Math.min(minLat, b.minLat);
-                maxLat = Math.max(maxLat, b.maxLat);
-                minLng = Math.min(minLng, b.minLng);
-                maxLng = Math.max(maxLng, b.maxLng);
-            });
-            return isFinite(minLat)
-                ? { minLat, maxLat, minLng, maxLng }
-                : { minLat: -52, maxLat: 64, minLng: -135, maxLng: 165 };
-        }
-
-        function updateZoomBadge() {
-            const el = document.getElementById('mapZoomLevelBadge');
-            if (el) el.textContent = `${mapZoom.toFixed(1)}x`;
-        }
-
-        function clampZoom(val) {
-            return Math.min(6.0, Math.max(0.7, val));
-        }
-
-        function zoomMapAtPoint(factor, screenX, screenY) {
-            const rect = canvas.parentElement.getBoundingClientRect();
-            const w = rect.width;
-            const h = rect.height;
-            const padTop = 64;
-            const padBottom = 195;
-            const usableH = Math.max(180, h - padTop - padBottom);
-            const cx = w / 2;
-            const cy = padTop + usableH / 2;
-
-            const oldZoom = mapZoom;
-            const newZoom = clampZoom(oldZoom * factor);
-            if (Math.abs(newZoom - oldZoom) < 0.001) return;
-
-            const ratio = newZoom / oldZoom;
-            mapPanX = screenX - cx - (screenX - cx - mapPanX) * ratio;
-            mapPanY = screenY - cy - (screenY - cy - mapPanY) * ratio;
-            mapZoom = newZoom;
-            updateZoomBadge();
-        }
-
-        function zoomMapBy(factor) {
-            const rect = canvas.parentElement.getBoundingClientRect();
-            const padTop = 64;
-            const padBottom = 195;
-            const usableH = Math.max(180, rect.height - padTop - padBottom);
-            zoomMapAtPoint(factor, rect.width / 2, padTop + usableH / 2);
-        }
-
-        function resetMapCamera(showFeedback = false) {
-            mapZoom = 1.0;
-            mapPanX = 0;
-            mapPanY = 0;
-            updateZoomBadge();
-            if (showFeedback) showToast('Map view recentered');
+            return (CONTINENT_META[selectedContinent] || CONTINENT_META.asia).bounds;
         }
 
         function project(lat, lng, w, h, bounds) {
-            const padTop = 64;
+            const padX = Math.max(28, w * 0.05);
+            const padTop = 76;
             const padBottom = 195;
-            const padX = Math.max(42, w * 0.07);
             const usableW = Math.max(200, w - padX * 2);
             const usableH = Math.max(180, h - padTop - padBottom);
 
-            const bx = padX + ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * usableW;
-            const by = padTop + (1 - (lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * usableH;
+            const baseX = padX + ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * usableW;
+            const baseY = padTop + (1 - (lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * usableH;
 
             const cx = w / 2;
-            const cy = padTop + usableH / 2;
+            const cy = h / 2;
             return {
-                x: cx + (bx - cx) * mapZoom + mapPanX,
-                y: cy + (by - cy) * mapZoom + mapPanY
+                x: cx + (baseX - cx) * mapZoom + mapPanX,
+                y: cy + (baseY - cy) * mapZoom + mapPanY
             };
         }
 
@@ -3880,33 +4098,37 @@
             const rect = canvas.parentElement.getBoundingClientRect();
             const w = rect.width;
             const h = rect.height;
+            if (!w || !h) {
+                requestAnimationFrame(drawRadarFrame);
+                return;
+            }
             const bounds = getBounds();
 
             // 1. Deep Obsidian Background
             ctx.fillStyle = '#04070E';
             ctx.fillRect(0, 0, w, h);
 
-            // 2. Subtle Lat/Lon Gridlines (Synced with Map Pan & Zoom)
+            // 2. Subtle Pan-Synced Gridlines
             ctx.strokeStyle = 'rgba(30, 41, 59, 0.25)';
             ctx.lineWidth = 1;
-            const gridStep = Math.max(28, 64 * Math.min(2.2, mapZoom));
-            const offX = ((mapPanX % gridStep) + gridStep) % gridStep;
-            const offY = ((mapPanY % gridStep) + gridStep) % gridStep;
-            for (let gx = offX; gx < w; gx += gridStep) {
+            const gridStep = 64;
+            const offsetX = ((mapPanX % gridStep) + gridStep) % gridStep;
+            const offsetY = ((mapPanY % gridStep) + gridStep) % gridStep;
+            for (let gx = offsetX; gx < w; gx += gridStep) {
                 ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
             }
-            for (let gy = offY; gy < h; gy += gridStep) {
+            for (let gy = offsetY; gy < h; gy += gridStep) {
                 ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
             }
 
-            // 3. Stylized Coastline / Region Silhouettes
-            LAND_POLYGONS.forEach(polyObj => {
-                const isSelectedCont = (mapRegion === 'continent' && selectedContinents.has(polyObj.continent));
-                ctx.fillStyle = isSelectedCont ? 'rgba(16, 185, 129, 0.10)' : 'rgba(30, 41, 59, 0.26)';
-                ctx.strokeStyle = isSelectedCont ? 'rgba(16, 185, 129, 0.35)' : 'rgba(71, 85, 105, 0.3)';
-                ctx.lineWidth = isSelectedCont ? 1.25 : 1;
+            // 3. Stylized Coastline / Continent Silhouettes
+            LAND_POLYGONS.forEach(poly => {
+                const isHighlighted = (mapRegion === 'global') || (poly.continent === selectedContinent);
+                ctx.fillStyle = isHighlighted ? 'rgba(30, 41, 59, 0.34)' : 'rgba(15, 23, 42, 0.22)';
+                ctx.strokeStyle = isHighlighted ? 'rgba(71, 85, 105, 0.42)' : 'rgba(51, 65, 85, 0.22)';
+                ctx.lineWidth = 1;
                 ctx.beginPath();
-                polyObj.pts.forEach((pt, idx) => {
+                poly.pts.forEach((pt, idx) => {
                     const p = project(pt[0], pt[1], w, h, bounds);
                     if (idx === 0) ctx.moveTo(p.x, p.y);
                     else ctx.lineTo(p.x, p.y);
@@ -3917,16 +4139,21 @@
             });
 
             // 4. Radar Concentric Rings & Expanding Pulse
-            let defaultHub = CITIES['Bengaluru'];
-            if (mapRegion === 'continent' && selectedContinents.size === 1) {
-                const only = Array.from(selectedContinents)[0];
-                const sampleCity = Object.values(CITIES).find(c => c.continent === only);
-                if (sampleCity) defaultHub = sampleCity;
-            } else if (mapRegion === 'global' || selectedContinents.size > 1) {
-                defaultHub = CITIES['Dubai'];
+            let hubCoord = CITIES['Bengaluru'];
+            if (activeSearch && CITIES[activeSearch.to]) {
+                hubCoord = CITIES[activeSearch.to];
+            } else if (mapRegion === 'continent') {
+                const hubByContinent = {
+                    'asia': CITIES['Bengaluru'],
+                    'europe': CITIES['Paris'],
+                    'north-america': CITIES['Vancouver'],
+                    'south-america': CITIES['Cusco'],
+                    'africa': CITIES['Cape Town'],
+                    'oceania': CITIES['Queenstown']
+                };
+                hubCoord = hubByContinent[selectedContinent] || CITIES['Bengaluru'];
             }
-            const centerCity = (activeSearch && CITIES[activeSearch.to]) ? CITIES[activeSearch.to] : defaultHub;
-            const cpHub = project(centerCity.lat, centerCity.lng, w, h, bounds);
+            const cpHub = project(hubCoord.lat, hubCoord.lng, w, h, bounds);
             [70, 150, 250, 370].forEach(r => {
                 ctx.beginPath();
                 ctx.arc(cpHub.x, cpHub.y, r, 0, Math.PI * 2);
@@ -3949,9 +4176,11 @@
                 const startCoord = CITIES[route.from];
                 const endCoord = CITIES[route.to];
                 if (!startCoord || !endCoord) return;
-                if (mapRegion === 'continent' && selectedContinents.size > 0) {
-                    const matchesSelected = selectedContinents.has(startCoord.continent) || selectedContinents.has(endCoord.continent);
-                    if (!matchesSelected) return;
+
+                if (mapRegion === 'continent' && !activeSearch) {
+                    if (startCoord.continent !== selectedContinent && endCoord.continent !== selectedContinent) {
+                        return;
+                    }
                 }
 
                 const tier = getRouteTierForActiveSearch(route.id);
@@ -3964,7 +4193,7 @@
                     color = idx % 2 === 0 ? '#10B981' : '#06B6D4';
                 }
 
-                const alpha = isHovered ? 1.0 : (tier === 'dimmed' ? 0.12 : (tier === 'default' ? 0.5 : 0.88));
+                const alpha = isHovered ? 1.0 : (tier === 'dimmed' ? 0.12 : (tier === 'default' ? 0.55 : 0.88));
                 const lineWidth = isHovered ? 3.4 : (tier === 'dimmed' ? 1.0 : (tier === 'default' ? 1.6 : 2.5));
 
                 for (let s = 0; s < route.stops.length - 1; s++) {
@@ -4032,6 +4261,8 @@
                 const c = CITIES[name];
                 if (!c) return;
                 const p = project(c.lat, c.lng, w, h, bounds);
+                if (p.x < -80 || p.x > w + 80 || p.y < -40 || p.y > h + 40) return;
+
                 const isTarget = activeSearch && (name.toLowerCase() === (activeSearch.from || '').toLowerCase() || name.toLowerCase() === (activeSearch.to || '').toLowerCase());
 
                 ctx.beginPath();
@@ -4068,7 +4299,7 @@
             return closest;
         }
 
-        // Mouse Drag-to-Pan & Hover Hit-Test on Canvas
+        // Mouse Drag-to-Pan & Arc Hover Interactions
         canvas.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
             isDraggingMap = true;
@@ -4078,24 +4309,23 @@
             dragOriginPanX = mapPanX;
             dragOriginPanY = mapPanY;
             tooltipEl.classList.add('hidden');
-            canvas.style.cursor = 'grabbing';
         });
 
         window.addEventListener('mousemove', (e) => {
-            if (!isDraggingMap) return;
-            const dx = e.clientX - dragStartX;
-            const dy = e.clientY - dragStartY;
-            if (Math.hypot(dx, dy) > 4) {
-                didDragMap = true;
+            if (isDraggingMap) {
+                const dx = e.clientX - dragStartX;
+                const dy = e.clientY - dragStartY;
+                if (Math.hypot(dx, dy) > 4) didDragMap = true;
+                const rect = canvas.parentElement.getBoundingClientRect();
+                mapPanX = dragOriginPanX + dx;
+                mapPanY = dragOriginPanY + dy;
+                clampMapPan(rect.width, rect.height);
+                return;
             }
-            mapPanX = dragOriginPanX + dx;
-            mapPanY = dragOriginPanY + dy;
         });
 
         window.addEventListener('mouseup', () => {
-            if (!isDraggingMap) return;
             isDraggingMap = false;
-            canvas.style.cursor = 'grab';
         });
 
         canvas.addEventListener('mousemove', (e) => {
@@ -4123,10 +4353,8 @@
         });
 
         canvas.addEventListener('mouseleave', () => {
-            if (!isDraggingMap) {
-                hoveredRouteId = null;
-                tooltipEl.classList.add('hidden');
-            }
+            hoveredRouteId = null;
+            tooltipEl.classList.add('hidden');
         });
 
         canvas.addEventListener('click', (e) => {
@@ -4142,27 +4370,20 @@
             }
         });
 
-        // Double-click on empty map space zooms in cleanly toward the clicked point
         canvas.addEventListener('dblclick', (e) => {
             const rect = canvas.getBoundingClientRect();
-            const mx = e.clientX - rect.left;
-            const my = e.clientY - rect.top;
-            if (!findArcAtPoint(mx, my)) {
-                zoomMapAtPoint(1.35, mx, my);
-            }
+            zoomMapBy(1.35, e.clientX - rect.left, e.clientY - rect.top);
         });
 
-        // Trackpad Pinch / Ctrl+Scroll Zoom (preserves normal vertical page scrolling)
         canvas.addEventListener('wheel', (e) => {
-            if (e.ctrlKey || e.metaKey || e.shiftKey) {
-                e.preventDefault();
-                const rect = canvas.getBoundingClientRect();
-                const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
-                zoomMapAtPoint(factor, e.clientX - rect.left, e.clientY - rect.top);
-            }
+            if (!(e.ctrlKey || e.metaKey)) return;
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+            zoomMapBy(factor, e.clientX - rect.left, e.clientY - rect.top);
         }, { passive: false });
 
-        // Touch Drag-to-Pan & Two-Finger Pinch-to-Zoom for Mobile / Tablet
+        // Touch Pan & Pinch-to-Zoom on Map Canvas
         canvas.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
                 isDraggingMap = true;
@@ -4179,7 +4400,7 @@
                     e.touches[0].clientY - e.touches[1].clientY
                 );
             }
-        }, { passive: false });
+        }, { passive: true });
 
         canvas.addEventListener('touchmove', (e) => {
             if (e.touches.length === 1 && isDraggingMap) {
@@ -4187,21 +4408,21 @@
                 const dx = e.touches[0].clientX - dragStartX;
                 const dy = e.touches[0].clientY - dragStartY;
                 if (Math.hypot(dx, dy) > 4) didDragMap = true;
+                const rect = canvas.parentElement.getBoundingClientRect();
                 mapPanX = dragOriginPanX + dx;
                 mapPanY = dragOriginPanY + dy;
+                clampMapPan(rect.width, rect.height);
             } else if (e.touches.length === 2 && lastPinchDist) {
                 e.preventDefault();
-                const rect = canvas.getBoundingClientRect();
                 const dist = Math.hypot(
                     e.touches[0].clientX - e.touches[1].clientX,
                     e.touches[0].clientY - e.touches[1].clientY
                 );
-                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-                const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
-                if (dist > 0) {
-                    zoomMapAtPoint(dist / lastPinchDist, midX, midY);
-                    lastPinchDist = dist;
-                }
+                const rect = canvas.getBoundingClientRect();
+                const midX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
+                const midY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+                zoomMapBy(dist / lastPinchDist, midX, midY);
+                lastPinchDist = dist;
             }
         }, { passive: false });
 
@@ -4211,7 +4432,7 @@
         });
 
         // ------------------------------------------------------------------
-        // 10B. SCROLL TO TOP BUTTON & KEYBOARD ESCAPE
+        // 10B. SCROLL TO TOP BUTTON
         // ------------------------------------------------------------------
         const scrollToTopBtn = document.getElementById('scrollToTopBtn');
 
@@ -4230,31 +4451,19 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeSidebar();
-                closeContinentDropdown();
-                closeCalendarPopover();
-                closeMatchDrawer();
-                closeHostModal();
-                closeTripDetailModal();
-                closeLoginModal();
-                closeMessagesModal();
-                closeTripsModal();
-                closeProfileModal();
-            }
-        });
-
         // ------------------------------------------------------------------
         // 11. INITIALIZATION
         // ------------------------------------------------------------------
         window.onload = function () {
             resizeCanvas();
+            initHostImageDrag();
+            updateHostCostCurrencyUI();
+            updateHeaderAuthIcon();
             updateLivePulseCounters();
             updateSidebarBadges();
-            updateContinentFilterUI();
+            const continentSel = document.getElementById('continentSelect');
+            if (continentSel) continentSel.value = selectedContinent;
             updateWhenButtonUI();
-            updateHostCurrencyConversion();
             renderTrendingRail();
             renderTrendingDestinations();
             drawRadarFrame();
