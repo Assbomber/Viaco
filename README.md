@@ -11,20 +11,23 @@ Viaco (*Via*: "by way of / journey" + *Co*: "together / community") is a social 
 ```bash
 git clone https://github.com/Assbomber/Viaco.git
 cd Viaco
-make setup     # one-time: installs Go, Node, pnpm and all dependencies
-make dev       # starts the web app and the API
+cp .env.example .env   # fill in Google OAuth credentials if testing login
+make setup             # one-time: installs Go, Node, pnpm and all dependencies
+make infra-up          # starts Postgres + Grafana LGTM (requires Docker)
+make dev               # starts the web app and the API
 ```
 
-| App      | URL                            |
+| Service  | URL                            |
 |----------|--------------------------------|
 | Web      | http://localhost:3000          |
 | API      | http://localhost:8080/healthz  |
+| Grafana  | http://localhost:3001          |
 
-Press `Ctrl+C` to stop both servers.
+Press `Ctrl+C` to stop the web and API servers. Run `make infra-down` to stop Docker containers.
 
 ### Prerequisites
 
-You only need `git`, `make`, `curl` and `tar`. You **don't** need to install Go, Node or pnpm. `make setup` downloads the exact versions the project uses.
+You need `git`, `make`, `curl`, `tar`, and **Docker** (for `make infra-up`). You **don't** need to install Go, Node or pnpm. `make setup` downloads the exact versions the project uses.
 
 | OS      | What to do |
 |---------|------------|
@@ -52,6 +55,8 @@ Run `make` with no arguments to list every command.
 | `make dev`       | Runs the web app and API together |
 | `make dev-web`   | Runs only the frontend |
 | `make dev-api`   | Runs only the API |
+| `make infra-up`  | Starts local infra (Postgres + Grafana LGTM) via Docker Compose |
+| `make infra-down`| Stops local infra containers |
 | `make build`     | Production build of the web app, plus API binaries in `apps/api/bin/` |
 | `make lint`      | ESLint and TypeScript typecheck for the frontend; `go vet` and a `gofmt` check for the API |
 | `make fmt`       | Auto-formats Go code |

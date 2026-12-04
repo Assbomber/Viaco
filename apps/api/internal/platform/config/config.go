@@ -68,9 +68,13 @@ func Load() (Config, error) {
 	}
 
 	if env == "dev" {
-		// Try repo root (../../.env when run from apps/api) and current directory.
-		// Missing .env files are ignored so CI/tests work with pure env vars.
-		_ = godotenv.Load(".env", "../../.env")
+		// Load the first .env found (apps/api/.env or repo root ../../.env).
+		// Note: godotenv.Load(a, b) aborts on the first missing file, so we check each separately.
+		for _, p := range []string{".env", "../../.env"} {
+			if err := godotenv.Load(p); err == nil {
+				break
+			}
+		}
 	}
 
 	data, err := readConfigFile(env)

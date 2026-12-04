@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -72,8 +73,13 @@ func Setup(ctx context.Context, cfg config.TelemetryConfig, env string) (func(co
 		_ = tp.Shutdown(ctx)
 		return nil, fmt.Errorf("create otlp metric exporter: %w", err)
 	}
+	readerOpts := []sdkmetric.PeriodicReaderOption{}
+	if env == "dev" {
+		// Export every 10s locally (default is 60s) so dev Grafana dashboards update quickly.
+		readerOpts = append(readerOpts, sdkmetric.WithInterval(10*time.Second))
+	}
 	mp := sdkmetric.NewMeterProvider(
-		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter)),
+		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExporter, readerOpts...)),
 		sdkmetric.WithResource(res),
 	)
 	otel.SetMeterProvider(mp)

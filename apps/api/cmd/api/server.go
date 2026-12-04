@@ -17,6 +17,7 @@ import (
 
 func newServer(cfg config.Config, pool *pgxpool.Pool) *echo.Echo {
 	e := echo.New()
+	e.Logger = slog.Default()
 	e.Use(middleware.RequestID())
 	e.Use(telemetry.EchoMiddleware(cfg.Telemetry.ServiceName))
 	e.Use(middleware.RequestLogger())
