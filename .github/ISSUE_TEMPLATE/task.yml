@@ -6,7 +6,7 @@ body:
     id: description
     attributes:
       label: What needs to be done?
-      placeholder: Add docker-compose for Postgres + PostGIS and Redis, with make db-up / db-down
+      placeholder: Add docker-compose for Postgres + PostGIS and Redis, with make infra-up / infra-down
     validations:
       required: true
 

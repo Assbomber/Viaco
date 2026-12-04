@@ -1,0 +1,25 @@
+server:
+  port: "8080"
+  read_header_timeout: 5s
+  shutdown_timeout: 15s
+
+web:
+  url: "https://viaco.app"
+
+database:
+  max_conns: 25
+  min_conns: 5
+  max_conn_lifetime: 30m
+
+auth:
+  session_ttl: 168h # 7 days
+  cookie_name: "viaco_session"
+  cookie_secure: true
+  google:
+    redirect_url: "https://api.viaco.app/auth/google/callback"
+
+telemetry:
+  enabled: true
+  service_name: "viaco-api"
+  otlp_endpoint: "otel-collector:4318"
+  insecure: false
