@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: viaco-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-viaco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-viaco}
+      POSTGRES_DB: ${POSTGRES_DB:-viaco}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - viaco_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-viaco} -d ${POSTGRES_DB:-viaco}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    container_name: viaco-otel-lgtm
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000" # Grafana UI (3001 so it doesn't clash with Next.js on 3000)
+      - "4317:4317"                  # OTLP gRPC receiver
+      - "4318:4318"                  # OTLP HTTP receiver
+
+volumes:
+  viaco_pgdata:

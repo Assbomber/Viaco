@@ -162,7 +162,7 @@ Viaco/
 │   │       ├── stores/         Client-side state
 │   │       └── types/          Shared TypeScript types
 │   │
-│   └── api/                    Go backend (standard library only, for now)
+│   └── api/                    Go backend (Echo)
 │       ├── cmd/
 │       │   ├── api/            HTTP server entry point  → make dev-api
 │       │   └── worker/         Background jobs entry point
