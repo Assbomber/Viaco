@@ -1,0 +1,529 @@
+openapi: 3.1.0
+info:
+  title: Viaco API
+  version: 0.1.0
+  description: |
+    The contract between the Viaco web app (`apps/web`) and the Go API (`apps/api`).
+    Keep this file in sync with the handlers; it describes what the API does today.
+
+    **Conventions**
+    - JSON everywhere. Request bodies must be sent with `Content-Type: application/json`.
+    - Errors are `{"error": "..."}`. Validation failures are `422` and add a `fields` map.
+    - Money is an integer in the currency's minor unit (paise for INR, cents for USD;
+      JPY has none), never a float.
+    - Dates are `YYYY-MM-DD` calendar dates; timestamps are RFC 3339.
+    - Collections are `{"data": [...]}`; paged ones add `next_cursor` while more pages exist.
+    - Authentication is the HttpOnly `viaco_session` cookie set by Google login.
+      Browsers must send credentials (`credentials: "include"`).
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: Health
+  - name: Auth
+    description: Sign in with Google and session management.
+  - name: Cities
+    description: Places a route can start or end in.
+  - name: Trips
+    description: Routes hosted by users ("Host a Live Route").
+  - name: Map
+    description: Aggregated data for the live route map.
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Liveness check
+      operationId: getHealth
+      responses:
+        "200":
+          description: The API is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+
+  /auth/google/login:
+    get:
+      tags: [Auth]
+      summary: Start Google sign-in
+      description: |
+        Browser navigation, not fetch. Sets a short-lived state cookie (CSRF state,
+        PKCE verifier, OIDC nonce) and redirects to Google's consent screen.
+      operationId: startGoogleLogin
+      responses:
+        "302":
+          description: Redirect to Google.
+          headers:
+            Location: { schema: { type: string, format: uri } }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/LoginNotConfigured" }
+
+  /auth/google/callback:
+    get:
+      tags: [Auth]
+      summary: Google redirect target
+      description: |
+        Verifies state, exchanges the code, creates or links the user, sets the
+        `viaco_session` cookie and redirects to the web app. Called by Google, not by clients.
+      operationId: googleLoginCallback
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, description: Set by Google when the user cancels., schema: { type: string } }
+      responses:
+        "302":
+          description: Signed in; redirect to the web app with the session cookie set.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: "`viaco_session` (HttpOnly, SameSite=Lax)" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/LoginNotConfigured" }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      operationId: getCurrentUser
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The signed-in user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out
+      description: Revokes the session (if any) and clears the cookie. Safe to call when signed out.
+      operationId: logout
+      responses:
+        "204": { description: Signed out. }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/cities:
+    get:
+      tags: [Cities]
+      summary: List cities
+      description: Active cities, alphabetically. Feeds the From / To City dropdowns. Cacheable for an hour.
+      operationId: listCities
+      responses:
+        "200":
+          description: All active cities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/City" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips:
+    get:
+      tags: [Trips]
+      summary: List upcoming trips
+      description: |
+        Published trips departing today or later, ordered by departure date then id.
+        Keyset-paginated: pass `next_cursor` back as `cursor` until it is absent.
+      operationId: listTrips
+      parameters:
+        - { name: origin, in: query, description: Origin city id., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: destination, in: query, description: Destination city id., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: from, in: query, description: Earliest departure (inclusive). Defaults to today; earlier values are ignored., schema: { type: string, format: date } }
+        - { name: to, in: query, description: Latest departure (inclusive)., schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: Opaque `next_cursor` from the previous page., schema: { type: string } }
+      responses:
+        "200":
+          description: One page of trips (without itineraries).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TripPage" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Trips]
+      summary: Host a route
+      description: |
+        Publishes a trip for the signed-in user ("Publish Live on Radar").
+        Free text is trimmed, the currency upper-cased, and blank itinerary rows dropped.
+      operationId: createTrip
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTripRequest" }
+            example:
+              origin_city_id: bengaluru
+              destination_city_id: goa
+              departure_date: "2027-01-15"
+              open_seats: 3
+              currency: INR
+              cost_per_seat_minor: 450000
+              summary: Weekend in Goa, splitting fuel and a villa.
+              cover_image_url: null
+              itinerary:
+                - { title: "Day 1: Drive down", description: Leave at 6am via the Ghats. }
+                - { title: "Day 2: Beaches", description: "" }
+      responses:
+        "201":
+          description: Trip published.
+          headers:
+            Location: { schema: { type: string }, description: "`/v1/trips/{id}`" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Trips]
+      summary: Get a trip
+      description: One trip with its itinerary. Drafts are never returned.
+      operationId: getTrip
+      responses:
+        "200":
+          description: The trip.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [Trips]
+      summary: Cancel a trip
+      description: The host cancels one of their published trips. The trip is kept with status `cancelled`.
+      operationId: cancelTrip
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Cancelled. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The trip is not published (already cancelled or completed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/me/trips:
+    get:
+      tags: [Trips]
+      summary: My hosted trips
+      description: The signed-in user's trips in any status, newest first (up to 100).
+      operationId: listMyTrips
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The user's trips (without itineraries).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Trip" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/map/routes:
+    get:
+      tags: [Map]
+      summary: Live route corridors
+      description: |
+        Published trips departing in `[today, today + days)`, aggregated per
+        origin→destination pair (busiest first, at most 500), plus every city they touch.
+        Cacheable for 15 seconds.
+      operationId: getMapRoutes
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
+      responses:
+        "200":
+          description: Corridors and hubs for the window.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MapSnapshot" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: viaco_session
+      description: Set by `/auth/google/callback`. HttpOnly, SameSite=Lax; Secure in production.
+
+  responses:
+    BadRequest:
+      description: Malformed request (e.g. invalid JSON, unknown field, wrong type).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, expired or invalid session.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: unauthorized }
+    Forbidden:
+      description: Signed in, but not allowed to act on this resource.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UnsupportedMediaType:
+      description: The body was not sent as `application/json`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationFailed:
+      description: One or more fields are invalid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ValidationError" }
+          example:
+            error: validation failed
+            fields:
+              departure_date: must not be in the past
+              open_seats: must be between 1 and 50
+    InternalError:
+      description: Unexpected server error. Details are logged, not returned.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    LoginNotConfigured:
+      description: Google OAuth credentials are not configured on the server.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+
+    ValidationError:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          required: [fields]
+          properties:
+            fields:
+              type: object
+              description: Message per invalid field. Itinerary rows use keys like `itinerary[0].title`.
+              additionalProperties: { type: string }
+
+    User:
+      type: object
+      required: [id, email, email_verified, name, avatar_url, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        email_verified: { type: boolean }
+        name: { type: string }
+        avatar_url: { type: string, description: Empty when the provider has none. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CityId:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      examples: [bengaluru, new-york]
+
+    City:
+      type: object
+      required: [id, name, region, country_code, latitude, longitude]
+      properties:
+        id: { $ref: "#/components/schemas/CityId" }
+        name: { type: string, examples: [New York] }
+        region: { type: string, examples: [USA] }
+        country_code: { type: string, pattern: "^[A-Z]{2}$", description: ISO 3166-1 alpha-2. }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+
+    Currency:
+      type: string
+      description: ISO 4217 code. Lower case is accepted on input.
+      enum: [INR, USD, EUR, GBP, AED, SGD, THB, JPY, AUD, IDR, NPR]
+
+    ItineraryItemInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 120, description: Required unless the whole row is blank. }
+        description: { type: string, maxLength: 1000, default: "" }
+
+    ItineraryItem:
+      type: object
+      required: [position, title, description]
+      properties:
+        position: { type: integer, minimum: 0 }
+        title: { type: string }
+        description: { type: string }
+
+    CreateTripRequest:
+      type: object
+      additionalProperties: false
+      required: [origin_city_id, destination_city_id, departure_date, open_seats, currency, cost_per_seat_minor]
+      properties:
+        origin_city_id: { $ref: "#/components/schemas/CityId" }
+        destination_city_id:
+          allOf: [{ $ref: "#/components/schemas/CityId" }]
+          description: Must differ from the origin.
+        departure_date:
+          type: string
+          format: date
+          description: From yesterday (UTC, to allow for time zones behind UTC) to 365 days ahead.
+        open_seats:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Seats offered to travelers, excluding the host.
+        currency: { $ref: "#/components/schemas/Currency" }
+        cost_per_seat_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 10000000000
+          description: Estimated cost split per seat, in minor units.
+        summary: { type: string, maxLength: 2000, default: "" }
+        cover_image_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2048
+          description: Absolute http(s) URL. Blank is treated as null.
+        itinerary:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/ItineraryItemInput" }
+
+    TripStatus:
+      type: string
+      enum: [draft, published, cancelled, completed]
+
+    Host:
+      type: object
+      required: [id, name, avatar_url]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        avatar_url: { type: string }
+
+    Trip:
+      type: object
+      required:
+        - id
+        - host
+        - origin
+        - destination
+        - departure_date
+        - open_seats
+        - seats_filled
+        - seats_available
+        - currency
+        - cost_per_seat_minor
+        - estimated_total_minor
+        - summary
+        - cover_image_url
+        - status
+        - published_at
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        host: { $ref: "#/components/schemas/Host" }
+        origin: { $ref: "#/components/schemas/City" }
+        destination: { $ref: "#/components/schemas/City" }
+        departure_date: { type: string, format: date }
+        open_seats: { type: integer, description: Seats offered, excluding the host. }
+        seats_filled: { type: integer }
+        seats_available: { type: integer, description: "`open_seats - seats_filled`" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        cost_per_seat_minor: { type: integer, format: int64 }
+        estimated_total_minor:
+          type: integer
+          format: int64
+          description: "`cost_per_seat_minor × (open_seats + 1)`: every seat including the host's."
+        summary: { type: string }
+        cover_image_url: { type: [string, "null"], format: uri }
+        status: { $ref: "#/components/schemas/TripStatus" }
+        itinerary:
+          type: array
+          description: Only in single-trip responses (create, get).
+          items: { $ref: "#/components/schemas/ItineraryItem" }
+        published_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    TripPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Trip" }
+        next_cursor: { type: string, description: Absent on the last page. }
+
+    MapHub:
+      type: object
+      required: [id, name, region, country_code, latitude, longitude, travelers]
+      properties:
+        id: { $ref: "#/components/schemas/CityId" }
+        name: { type: string }
+        region: { type: string }
+        country_code: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        travelers: { type: integer, description: Travelers departing from or arriving at this city in the window. }
+
+    MapCorridor:
+      type: object
+      required: [id, origin_city_id, destination_city_id, trips, travelers, seats_available, next_departure]
+      properties:
+        id: { type: string, description: "`{origin}__{destination}`", examples: [bengaluru__goa] }
+        origin_city_id: { $ref: "#/components/schemas/CityId" }
+        destination_city_id: { $ref: "#/components/schemas/CityId" }
+        trips: { type: integer }
+        travelers: { type: integer, description: Each trip's host plus its filled seats. }
+        seats_available: { type: integer }
+        next_departure: { type: string, format: date }
+
+    MapSnapshot:
+      type: object
+      required: [window_days, generated_at, hubs, routes]
+      properties:
+        window_days: { type: integer }
+        generated_at: { type: string, format: date-time }
+        hubs:
+          type: array
+          items: { $ref: "#/components/schemas/MapHub" }
+        routes:
+          type: array
+          items: { $ref: "#/components/schemas/MapCorridor" }

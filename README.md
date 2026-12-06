@@ -206,6 +206,9 @@ variable). The API reads it in dev, `apps/web/next.config.ts` loads it for the w
 
 ### API endpoints
 
+The full contract (request/response schemas, errors, auth) is [`api-spec/openapi.yaml`](api-spec/openapi.yaml)
+(OpenAPI 3.1). Update it in the same change as the handlers.
+
 | Method & path | Auth | Purpose |
 |---------------|------|---------|
 | `GET /v1/cities` | — | Cities a route can connect (the From / To dropdowns) |
