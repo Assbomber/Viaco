@@ -23,8 +23,8 @@ services:
     restart: unless-stopped
     ports:
       - "${GRAFANA_PORT:-3001}:3000" # Grafana UI (3001 so it doesn't clash with Next.js on 3000)
-      - "4317:4317"                  # OTLP gRPC receiver
-      - "4318:4318"                  # OTLP HTTP receiver
+      - "${OTLP_GRPC_PORT:-4317}:4317" # OTLP gRPC receiver
+      - "${OTLP_HTTP_PORT:-4318}:4318" # OTLP HTTP receiver
     volumes:
       - ./grafana/provisioning/viaco-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/viaco-dashboards.yaml:ro
       - ./grafana/dashboards:/etc/grafana/viaco-dashboards:ro

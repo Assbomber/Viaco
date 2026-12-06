@@ -19,7 +19,7 @@ export GOTOOLCHAIN := local
 API_DIR := apps/api
 WEB_DIR := apps/web
 
-.PHONY: help setup tools env hooks hooks-run dev dev-web dev-api infra-up infra-down build build-web build-api \
+.PHONY: help setup tools env hooks hooks-run dev dev-web dev-api infra-up infra-down seed seed-reset build build-web build-api \
         lint lint-web lint-api fmt test test-api clean clean-tools
 
 help: ## Show this help
@@ -66,12 +66,20 @@ dev-api: ## Run only the Go API
 ## ---------- Infrastructure ----------
 
 COMPOSE_FILE := infra/docker/docker-compose.yml
+# The root .env (if present) also sets the published ports (POSTGRES_PORT, ...).
+COMPOSE := docker compose -f $(COMPOSE_FILE) $(if $(wildcard .env),--env-file .env)
 
 infra-up: ## Start local infra (Postgres + Grafana LGTM) via Docker Compose
-	docker compose -f $(COMPOSE_FILE) up -d
+	$(COMPOSE) up -d --wait
 
 infra-down: ## Stop local infra containers
-	docker compose -f $(COMPOSE_FILE) down
+	$(COMPOSE) down
+
+seed: ## Load dev data (cities, hosts, trips) into the local database
+	cd $(API_DIR) && go run ./cmd/seed
+
+seed-reset: ## Replace previously seeded dev trips
+	cd $(API_DIR) && go run ./cmd/seed -reset
 
 ## ---------- Build ----------
 
