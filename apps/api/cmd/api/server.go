@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/Assbomber/Viaco/apps/api/internal/auth"
+	"github.com/Assbomber/Viaco/apps/api/internal/mapfeed"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/telemetry"
+	"github.com/Assbomber/Viaco/apps/api/internal/trip"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -27,6 +29,7 @@ func newServer(cfg config.Config, pool *pgxpool.Pool) *echo.Echo {
 			AllowOrigins:     []string{cfg.Web.URL},
 			AllowCredentials: true,
 			AllowHeaders:     []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept},
+			AllowMethods:     []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodDelete, http.MethodOptions},
 		}))
 	}
 
@@ -60,4 +63,15 @@ func initHandlers(cfg config.Config, e *echo.Echo, pool *pgxpool.Pool) {
 	authHandler.RegisterRoutes(e.Group("/auth"))
 
 	// New Handlers go below ----------
+
+	// Versioned public API.
+	v1 := e.Group("/v1")
+
+	// Trips: hosted routes, their itinerary and the cities they connect.
+	tripHandler := trip.NewHandler(trip.NewPostgresStore(pool))
+	tripHandler.RegisterRoutes(v1, authHandler.RequireAuth)
+
+	// Live map: published trips aggregated into corridors.
+	mapHandler := mapfeed.NewHandler(mapfeed.NewPostgresStore(pool))
+	mapHandler.RegisterRoutes(v1.Group("/map"))
 }

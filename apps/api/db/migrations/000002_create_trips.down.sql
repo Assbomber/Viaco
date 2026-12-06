@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS trip_itinerary_items;
+DROP TABLE IF EXISTS trips;
+DROP TABLE IF EXISTS cities;
