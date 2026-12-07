@@ -956,19 +956,10 @@
             </div>
 
             <form id="hostRouteForm" onsubmit="handleHostSubmit(event)" class="space-y-4">
-                <!-- Trip type: single destination vs multi-destination -->
-                <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Trip Type</label>
-                    <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#070B14] border border-white/[0.08]" role="tablist">
-                        <button type="button" id="hostTypeSingle" role="tab" onclick="setHostTripType('single')" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all">Origin &amp; Destination</button>
-                        <button type="button" id="hostTypeMulti" role="tab" onclick="setHostTripType('multi')" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all">Origin &amp; Multi-destination</button>
-                    </div>
-                </div>
-
                 <div id="hostRow1" class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1">From City</label>
-                        <select id="hostFrom" required onchange="if(hostTripType==='multi')updateHostMultiPreview()" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                        <select id="hostFrom" required onchange="updateHostMultiPreview()" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
                             <option value="Bengaluru">Bengaluru</option>
                             <option value="Delhi">Delhi</option>
                             <option value="Manali">Manali</option>
@@ -986,44 +977,27 @@
                             <option value="Queenstown">Queenstown</option>
                         </select>
                     </div>
-                    <div id="hostToWrap">
-                        <label id="hostToLabel" class="block text-xs font-medium text-slate-300 mb-1">To City</label>
-                        <select id="hostTo" required class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
-                            <option value="Goa">Goa</option>
-                            <option value="Leh">Leh</option>
-                            <option value="Spiti">Spiti</option>
-                            <option value="Mumbai">Mumbai</option>
-                            <option value="Pune">Pune</option>
-                            <option value="Bali">Bali</option>
-                            <option value="Lisbon">Lisbon</option>
-                            <option value="Kyoto">Kyoto</option>
-                            <option value="Banff">Banff</option>
-                            <option value="Machu Picchu">Machu Picchu</option>
-                            <option value="Garden Route">Garden Route</option>
-                            <option value="Milford Sound">Milford Sound</option>
-                        </select>
+                    <div id="hostDateWrap">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Departure Date</label>
+                        <input id="hostDate" type="date" required value="2026-12-18" min="2026-12-01" max="2027-01-31" oninput="onHostDepartureChange()" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none [color-scheme:dark]">
                     </div>
                 </div>
 
                 <!-- Multi-destination stops (ordered, max 10) -->
-                <div id="hostMultiWrap" class="hidden rounded-xl bg-[#070B14]/90 border border-white/[0.08] p-3.5 space-y-2.5">
+                <div id="hostMultiWrap" class="rounded-xl bg-[#070B14]/90 border border-white/[0.08] p-3.5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <div class="text-xs font-semibold text-white">Destinations <span class="text-slate-400 font-normal">(in travel order)</span></div>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Add a tentative arrival date for each stop. The last destination is where your trip ends.</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Add a destination with its tentative arrival date. Going to one place? Just keep one. Visiting more? Add up to 10 stops.</p>
                         </div>
-                        <span id="hostMultiCount" class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">2 / 10</span>
+                        <span id="hostMultiCount" class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">1 / 10</span>
                     </div>
                     <div id="hostMultiRows" class="space-y-2"></div>
                     <div id="hostMultiRoutePreview" class="text-[11px] text-slate-400 truncate"></div>
                     <button type="button" id="hostAddDestBtn" onclick="addHostDestination()" class="w-full py-2 rounded-xl border border-dashed border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-500/10 text-emerald-300 text-xs font-semibold transition-colors disabled:opacity-40 disabled:pointer-events-none">+ Add destination</button>
                 </div>
 
-                <div id="hostRow2" class="grid grid-cols-3 gap-3">
-                    <div id="hostDateWrap">
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Departure Date</label>
-                        <input id="hostDate" type="date" required value="2026-12-18" min="2026-12-01" max="2027-01-31" oninput="onHostDepartureChange()" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none [color-scheme:dark]">
-                    </div>
+                <div id="hostRow2" class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="hostDuration" class="block text-xs font-medium text-slate-300 mb-1">Trip Duration <span class="text-slate-500 font-normal">(days)</span></label>
                         <input id="hostDuration" type="number" min="1" max="60" step="1" required value="3" oninput="hostDurationTouched = true" class="w-full bg-[#070B14] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
@@ -3426,16 +3400,16 @@
         // MULTI-DESTINATION TRIP CREATION (max 10 destinations)
         // ------------------------------------------------------------------
         const MAX_HOST_DESTINATIONS = 10;
-        const MIN_MULTI_DESTINATIONS = 2;
-        let hostTripType = 'single';
+        const MIN_MULTI_DESTINATIONS = 1;
         let hostMultiDests = [];
         let hostMultiDates = [];
         let hostDurationTouched = false;
         const HOST_ARRIVAL_MAX = '2027-12-31';
 
         function hostCityOptionsHtml(selected) {
-            return Object.keys(CITIES)
-                .filter(k => CITIES[k] && typeof CITIES[k].lat === 'number')
+            const keys = Object.keys(CITIES).filter(k => CITIES[k] && typeof CITIES[k].lat === 'number');
+            if (selected && !keys.includes(selected)) keys.push(selected);
+            return keys
                 .sort((a, b) => a.localeCompare(b))
                 .map(k => `<option value="${escapeHtml(k)}"${k === selected ? ' selected' : ''}>${escapeHtml(k)}</option>`)
                 .join('');
@@ -3462,7 +3436,7 @@
             return base ? addDaysISO(base, 1) : '';
         }
         function syncHostDurationFromDates() {
-            if (hostTripType !== 'multi' || hostDurationTouched) return;
+            if (hostDurationTouched) return;
             const dep = document.getElementById('hostDate').value;
             const lastDate = [...hostMultiDates].reverse().find(Boolean);
             if (dep && lastDate && diffDays(lastDate, dep) >= 0) {
@@ -3470,40 +3444,17 @@
             }
         }
         function onHostDepartureChange() {
-            if (hostTripType === 'multi') {
-                renderHostDestinations();
-                syncHostDurationFromDates();
-            }
+            renderHostDestinations();
+            syncHostDurationFromDates();
         }
 
-        function setHostTripType(type, opts = {}) {
-            hostTripType = type;
-            const multi = type === 'multi';
-            const on = 'bg-emerald-500 text-slate-950 shadow';
-            const off = 'text-slate-300 hover:text-white hover:bg-white/[0.06]';
-            document.getElementById('hostTypeSingle').className = 'px-3 py-2 rounded-lg text-xs font-semibold transition-all ' + (multi ? off : on);
-            document.getElementById('hostTypeMulti').className = 'px-3 py-2 rounded-lg text-xs font-semibold transition-all ' + (multi ? on : off);
-            document.getElementById('hostToWrap').classList.toggle('hidden', multi);
-            document.getElementById('hostTo').required = !multi;
-            document.getElementById('hostMultiWrap').classList.toggle('hidden', !multi);
-
-            // Multi: Departure Date sits beside From City. Single: it stays in the lower row.
-            const dateWrap = document.getElementById('hostDateWrap');
-            const row1 = document.getElementById('hostRow1');
-            const row2 = document.getElementById('hostRow2');
-            if (multi) { row1.appendChild(dateWrap); }
-            else { row2.insertBefore(dateWrap, row2.firstChild); }
-            row2.classList.toggle('grid-cols-3', !multi);
-            row2.classList.toggle('grid-cols-2', multi);
-
-            if (multi && hostMultiDests.length === 0) {
-                const toVal = document.getElementById('hostTo').value;
-                hostMultiDests = (opts.dests && opts.dests.length) ? opts.dests.slice(0, MAX_HOST_DESTINATIONS) : [toVal, ''];
-                if (hostMultiDests.length < MIN_MULTI_DESTINATIONS) hostMultiDests.push('');
-                hostMultiDates = hostMultiDests.map((_, i) => (opts.dates && opts.dates[i]) || '');
-                hostMultiDates.forEach((d, i) => { if (!d) hostMultiDates[i] = nextArrivalDefault(i); });
-            }
-            if (multi) { renderHostDestinations(); syncHostDurationFromDates(); }
+        // One unified form: 1 destination = simple trip, 2+ = multi-destination trip (max 10)
+        function initHostDestinations(opts = {}) {
+            hostMultiDests = (opts.dests && opts.dests.length) ? opts.dests.slice(0, MAX_HOST_DESTINATIONS) : [''];
+            hostMultiDates = hostMultiDests.map((_, i) => (opts.dates && opts.dates[i]) || '');
+            hostMultiDates.forEach((d, i) => { if (!d) hostMultiDates[i] = nextArrivalDefault(i); });
+            renderHostDestinations();
+            syncHostDurationFromDates();
         }
 
         function renderHostDestinations() {
@@ -3583,19 +3534,14 @@
         // Returns { stops, error } for the current form state
         function getHostStops() {
             const from = document.getElementById('hostFrom').value;
-            if (hostTripType === 'single') {
-                const to = document.getElementById('hostTo').value;
-                if (from === to) return { error: 'Please pick two different cities' };
-                return { stops: [from, to] };
-            }
             const dests = hostMultiDests.map(d => (d || '').trim());
             if (dests.some(d => !d)) return { error: 'Please select a city for every destination (or remove empty rows)' };
-            if (dests.length < MIN_MULTI_DESTINATIONS) return { error: 'Add at least 2 destinations for a multi-destination trip' };
+            if (dests.length < MIN_MULTI_DESTINATIONS) return { error: 'Add at least 1 destination' };
             if (dests.length > MAX_HOST_DESTINATIONS) return { error: `Maximum ${MAX_HOST_DESTINATIONS} destinations allowed` };
             const stops = [from, ...dests];
             const seen = new Set();
             for (const c of stops) {
-                if (seen.has(c.toLowerCase())) return { error: `${c} appears more than once in your trip` };
+                if (seen.has(c.toLowerCase())) return { error: c === from ? `${c} is your origin; pick a different destination` : `${c} appears more than once in your trip` };
                 seen.add(c.toLowerCase());
             }
             const dep = document.getElementById('hostDate').value;
@@ -3620,17 +3566,14 @@
             hostMultiDates = [];
             hostDurationTouched = false;
             document.getElementById('hostDuration').value = '3';
-            setHostTripType('single');
 
             if (prefillFrom && [...document.getElementById('hostFrom').options].some(o => o.value === prefillFrom)) {
                 document.getElementById('hostFrom').value = prefillFrom;
             }
-            if (prefillTo && [...document.getElementById('hostTo').options].some(o => o.value === prefillTo)) {
-                document.getElementById('hostTo').value = prefillTo;
-            }
             if (prefillDateISO) {
                 document.getElementById('hostDate').value = prefillDateISO;
             }
+            initHostDestinations({ dests: (prefillTo && CITIES[prefillTo]) ? [prefillTo] : [] });
             document.getElementById('hostSeats').value = '3';
             document.getElementById('hostCurrency').value = 'INR';
             document.getElementById('hostCostNum').value = '1800';
@@ -3653,26 +3596,22 @@
 
             // Ensure city options exist before selecting
             const fromSel = document.getElementById('hostFrom');
-            const toSel = document.getElementById('hostTo');
             if (![...fromSel.options].some(o => o.value === r.from)) {
                 fromSel.add(new Option(r.from, r.from));
             }
-            if (![...toSel.options].some(o => o.value === r.to)) {
-                toSel.add(new Option(r.to, r.to));
-            }
             fromSel.value = r.from;
-            toSel.value = r.to;
             hostMultiDests = [];
             hostMultiDates = [];
             hostDurationTouched = true;
             document.getElementById('hostDate').value = r.dateISO || '2026-12-18';
             document.getElementById('hostDuration').value = r.durationDays || guessDurationFromLabel(r.dateLabel);
-            if (Array.isArray(r.stops) && r.stops.length > 2) {
-                const dates = r.stops.slice(1).map(c => ((r.arrivalDates || []).find(a => a.city === c) || {}).dateISO || '');
-                setHostTripType('multi', { dests: r.stops.slice(1), dates });
-            } else {
-                setHostTripType('single');
+            const editDests = (Array.isArray(r.stops) && r.stops.length > 1) ? r.stops.slice(1) : [r.to];
+            const editDates = editDests.map(c => ((r.arrivalDates || []).find(a => a.city === c) || {}).dateISO || '');
+            // Older single-destination trips had no arrival date: estimate from departure + duration
+            if (!editDates[editDates.length - 1]) {
+                editDates[editDates.length - 1] = addDaysISO(document.getElementById('hostDate').value, Math.max(0, (parseInt(document.getElementById('hostDuration').value, 10) || 1) - 1));
             }
+            initHostDestinations({ dests: editDests, dates: editDates });
 
             document.getElementById('hostSeats').value = Math.max(0, r.seats);
             document.getElementById('hostSeats').min = '0';
