@@ -87,7 +87,7 @@ func (h *Handler) GoogleLogin(c *echo.Context) error {
 	c.SetCookie(&http.Cookie{
 		Name:     oauthStateCookieName,
 		Value:    base64.RawURLEncoding.EncodeToString(rawPayload),
-		Path:     "/auth/google/callback",
+		Path:     "/",
 		MaxAge:   int(oauthStateTTL.Seconds()),
 		HttpOnly: true,
 		Secure:   h.cfg.CookieSecure,
@@ -116,7 +116,7 @@ func (h *Handler) GoogleCallback(c *echo.Context) error {
 	c.SetCookie(&http.Cookie{
 		Name:     oauthStateCookieName,
 		Value:    "",
-		Path:     "/auth/google/callback",
+		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   h.cfg.CookieSecure,

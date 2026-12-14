@@ -16,7 +16,7 @@ auth:
   cookie_name: "viaco_session"
   cookie_secure: true
   google:
-    redirect_url: "https://140-245-219-158.nip.io/auth/google/callback"
+    redirect_url: "https://viaco-web-henna.vercel.app/api/auth/google/callback"
 
 telemetry:
   enabled: false
