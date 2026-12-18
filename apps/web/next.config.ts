@@ -8,9 +8,25 @@ import type { NextConfig } from "next";
 const rootEnvFile = resolve(process.cwd(), "../../.env");
 if (existsSync(rootEnvFile)) process.loadEnvFile(rootEnvFile);
 
+// The browser calls the API through this app (/api/* -> the Go API), so the
+// session cookie is first-party and no CORS is involved.
+const apiOrigin = (
+  process.env.API_ORIGIN ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:8080"
+).replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${apiOrigin}/:path*`,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
