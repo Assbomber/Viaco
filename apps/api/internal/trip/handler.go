@@ -1,14 +1,17 @@
 package trip
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Assbomber/Viaco/apps/api/internal/auth"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/httpx"
+	"github.com/Assbomber/Viaco/apps/api/internal/upload"
 	"github.com/labstack/echo/v5"
 )
 
@@ -18,21 +21,47 @@ const (
 	maxHostTrips    = 100
 )
 
-// Handler serves the trip HTTP endpoints.
-type Handler struct {
-	store Store
-	now   func() time.Time
+// CoverImages verifies uploaded cover images and resolves their public URLs
+// (implemented by upload.Service).
+type CoverImages interface {
+	// VerifyTripCover returns an error whose message is safe for clients
+	// (see upload.ErrInvalidKey) when key is not a valid upload of userID's.
+	VerifyTripCover(ctx context.Context, userID, key string) error
+	URL(key string) string
 }
 
-// NewHandler wires the trip HTTP handlers with their store.
-func NewHandler(store Store) *Handler {
-	return &Handler{store: store, now: time.Now}
+// Handler serves the trip HTTP endpoints.
+type Handler struct {
+	store  Store
+	covers CoverImages // nil when uploads are not configured
+	now    func() time.Time
+}
+
+// NewHandler wires the trip HTTP handlers with their store. covers may be nil,
+// in which case trips cannot have cover images.
+func NewHandler(store Store, covers CoverImages) *Handler {
+	return &Handler{store: store, covers: covers, now: time.Now}
+}
+
+// present fills fields derived from other services before a trip is returned.
+func (h *Handler) present(t *Trip) {
+	t.CoverImageURL = nil
+	if t.CoverImageKey != nil && h.covers != nil {
+		u := h.covers.URL(*t.CoverImageKey)
+		t.CoverImageURL = &u
+	}
+}
+
+func (h *Handler) presentAll(trips []Trip) {
+	for i := range trips {
+		h.present(&trips[i])
+	}
 }
 
 // RegisterRoutes mounts trip endpoints onto the given route group (typically "/v1").
 // requireAuth guards the endpoints that act as the signed-in user.
 func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc) {
-	g.GET("/cities", h.ListCities)
+	g.GET("/cities", h.SearchCities)
 	g.GET("/trips", h.ListTrips)
 	g.POST("/trips", h.CreateTrip, requireAuth)
 	g.GET("/trips/:id", h.GetTrip)
@@ -42,14 +71,38 @@ func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc)
 
 func (h *Handler) today() Date { return NewDate(h.now().UTC()) }
 
-// ListCities returns the cities a route can connect (the From/To dropdowns).
-func (h *Handler) ListCities(c *echo.Context) error {
+// SearchCities finds cities by name for the city pickers ("banglore" finds
+// Bengaluru). Query: q (required), limit (1-20, default 8).
+func (h *Handler) SearchCities(c *echo.Context) error {
 	ctx := c.Request().Context()
-	cities, err := h.store.ListCities(ctx)
-	if err != nil {
-		slog.ErrorContext(ctx, "list cities", "err", err)
-		return httpx.Error(c, http.StatusInternalServerError, "failed to list cities")
+	q := c.QueryParam("q")
+	key := NormalizeCityName(q)
+	fields := map[string]string{}
+	switch {
+	case utf8.RuneCountInString(q) > MaxCitySearchLen:
+		fields["q"] = "must be at most " + strconv.Itoa(MaxCitySearchLen) + " characters"
+	case key == "":
+		fields["q"] = "is required"
 	}
+	limit := DefaultCitySearchMax
+	if v := c.QueryParam("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > MaxCitySearchResults {
+			fields["limit"] = "must be between 1 and " + strconv.Itoa(MaxCitySearchResults)
+		} else {
+			limit = n
+		}
+	}
+	if len(fields) > 0 {
+		return httpx.ValidationFailed(c, fields)
+	}
+
+	cities, err := h.store.SearchCities(ctx, key, limit)
+	if err != nil {
+		slog.ErrorContext(ctx, "search cities", "err", err)
+		return httpx.Error(c, http.StatusInternalServerError, "failed to search cities")
+	}
+	// The catalog only changes when it is synced, so results can be cached.
 	c.Response().Header().Set("Cache-Control", "public, max-age=3600")
 	return c.JSON(http.StatusOK, httpx.NewList(cities, ""))
 }
@@ -74,6 +127,19 @@ func (h *Handler) CreateTrip(c *echo.Context) error {
 	if fields := in.Validate(h.today()); fields != nil {
 		return httpx.ValidationFailed(c, fields)
 	}
+	if in.CoverImageKey != nil {
+		if h.covers == nil {
+			return httpx.ValidationFailed(c, map[string]string{"cover_image_key": "image uploads are not available"})
+		}
+		if err := h.covers.VerifyTripCover(ctx, user.ID, *in.CoverImageKey); err != nil {
+			var invalid *upload.ErrInvalidKey
+			if errors.As(err, &invalid) {
+				return httpx.ValidationFailed(c, map[string]string{"cover_image_key": invalid.Reason})
+			}
+			slog.ErrorContext(ctx, "verify cover image", "err", err, "user_id", user.ID)
+			return httpx.Error(c, http.StatusInternalServerError, "failed to create trip")
+		}
+	}
 
 	t, err := h.store.CreateTrip(ctx, user.ID, in)
 	if err != nil {
@@ -85,6 +151,7 @@ func (h *Handler) CreateTrip(c *echo.Context) error {
 		return httpx.Error(c, http.StatusInternalServerError, "failed to create trip")
 	}
 
+	h.present(&t)
 	c.Response().Header().Set(echo.HeaderLocation, "/v1/trips/"+t.ID)
 	return c.JSON(http.StatusCreated, t)
 }
@@ -100,6 +167,7 @@ func (h *Handler) GetTrip(c *echo.Context) error {
 		slog.ErrorContext(ctx, "get trip", "err", err)
 		return httpx.Error(c, http.StatusInternalServerError, "failed to get trip")
 	}
+	h.present(&t)
 	return c.JSON(http.StatusOK, t)
 }
 
@@ -128,6 +196,7 @@ func (h *Handler) ListTrips(c *echo.Context) error {
 		last := trips[pageSize-1]
 		next = Cursor{DepartureDate: last.DepartureDate, ID: last.ID}.Encode()
 	}
+	h.presentAll(trips)
 	return c.JSON(http.StatusOK, httpx.NewList(trips, next))
 }
 
@@ -195,6 +264,7 @@ func (h *Handler) ListMyTrips(c *echo.Context) error {
 		slog.ErrorContext(ctx, "list host trips", "err", err, "user_id", user.ID)
 		return httpx.Error(c, http.StatusInternalServerError, "failed to list trips")
 	}
+	h.presentAll(trips)
 	return c.JSON(http.StatusOK, httpx.NewList(trips, ""))
 }
 

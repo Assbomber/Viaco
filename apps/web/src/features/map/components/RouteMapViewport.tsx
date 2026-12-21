@@ -5,8 +5,19 @@ import maplibregl, { type PaddingOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { useMapStore } from "../store/useMapStore";
-import { BASEMAPS } from "../lib/basemaps";
+import {
+  applyBasemapTheme,
+  applyLabelZoomLadder,
+  basemapStyleUrl,
+  hidePlaceNames,
+  provideMissingIcons,
+  hidesLabelsInCode,
+  MAP_BACKDROP,
+  setStyleLabelsVisible,
+  visibleLabelLayerIds,
+} from "../lib/basemaps";
 import { buildDeckLayers, type DotRenderPoint } from "../lib/deckLayers";
+import { addHubLabels, routesBeforeLayerId, setHubLabels } from "../lib/hubLabels";
 import {
   buildBundledCurve,
   lerpRgb,
@@ -23,8 +34,6 @@ const BUNDLE_SPREAD = 0.42;
 const MAX_RIPPLES = 12;
 /** Strands (one per traveler) drawn per corridor; busier corridors just look as full. */
 const MAX_STRANDS_PER_ROUTE = 120;
-const OCEAN_COLOR = "#050a14";
-
 export interface RouteMapViewportHandle {
   zoomIn: () => void;
   zoomOut: () => void;
@@ -42,21 +51,6 @@ interface RouteMapViewportProps {
   /** Screen-space padding so routes centre beside overlaid UI (e.g. hero copy). */
   padding?: Partial<PaddingOptions>;
   className?: string;
-}
-
-/** Recolour the basemap background and water to the Viaco obsidian tone. */
-function applyThemeToStyle(map: maplibregl.Map): void {
-  try {
-    for (const layer of map.getStyle()?.layers ?? []) {
-      if (layer.type === "background") {
-        map.setPaintProperty(layer.id, "background-color", OCEAN_COLOR);
-      } else if (layer.type === "fill" && /water|ocean/i.test(layer.id)) {
-        map.setPaintProperty(layer.id, "fill-color", OCEAN_COLOR);
-      }
-    }
-  } catch {
-    // Style may still be loading during rapid basemap switches.
-  }
 }
 
 /**
@@ -82,6 +76,10 @@ export function RouteMapViewport({
   const appliedCameraIdRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   const paddingRef = useRef(padding);
+  /** Embedded map only: frames every route city in the visible area (see the map effect). */
+  const fitRoutesRef = useRef<((duration: number) => void) | null>(null);
+  /** Set once the visitor moves the map; from then on the camera is theirs. */
+  const userMovedRef = useRef(false);
 
   const routes = useMapStore((s) => s.routes);
   const tierFilter = useMapStore((s) => s.tierFilter);
@@ -95,6 +93,7 @@ export function RouteMapViewport({
     zoomIn: () => {
       const map = mapRef.current;
       if (!map) return;
+      userMovedRef.current = true;
       map.easeTo({
         zoom: Math.min(MAX_CITY_ZOOM, map.getZoom() + 0.75),
         duration: reducedMotionRef.current ? 0 : 280,
@@ -103,6 +102,7 @@ export function RouteMapViewport({
     zoomOut: () => {
       const map = mapRef.current;
       if (!map) return;
+      userMovedRef.current = true;
       map.easeTo({
         zoom: Math.max(MIN_WORLD_ZOOM, map.getZoom() - 0.75),
         duration: reducedMotionRef.current ? 0 : 280,
@@ -170,9 +170,12 @@ export function RouteMapViewport({
     const view = MAP_VIEWS[initial.view];
     let appliedBasemap = initial.basemap;
 
+    let styleReady = false;
+    let labelLayerIds: string[] = [];
+
     const map = new maplibregl.Map({
       container,
-      style: BASEMAPS[initial.basemap],
+      style: basemapStyleUrl(initial.basemap),
       center: view.center,
       zoom: view.zoom,
       minZoom: MIN_WORLD_ZOOM,
@@ -182,19 +185,83 @@ export function RouteMapViewport({
       pitchWithRotate: false,
       touchPitch: false,
       cooperativeGestures: variant === "embedded",
-      attributionControl: { compact: true },
+      attributionControl: false,
     });
+    // Credits start open and collapse to an "i" once the map is moved. On phones
+    // the full map's zoom controls fill the bottom-right corner, so the credits
+    // go bottom-left there.
+    const phone = window.matchMedia("(max-width: 639px)").matches;
+    map.addControl(
+      new maplibregl.AttributionControl({ compact: true }),
+      variant === "full" && phone ? "bottom-left" : "bottom-right"
+    );
     map.touchZoomRotate.disableRotation();
+    provideMissingIcons(map);
     if (paddingRef.current) map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...paddingRef.current });
     mapRef.current = map;
 
-    map.on("style.load", () => applyThemeToStyle(map));
+    // Embedded (homepage hero): the default view's zoom can be too close for
+    // the space left beside or below the hero copy, so frame every route city
+    // in it, only ever zooming out from the default. Stops for good once the
+    // visitor drags, zooms or flies somewhere (their camera wins).
+    const markUserMove = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent) userMovedRef.current = true;
+    };
+    map.on("dragstart", markUserMove);
+    map.on("zoomstart", markUserMove);
+    const fitRoutes = (duration: number) => {
+      if (variant !== "embedded" || userMovedRef.current) return;
+      const { hubs } = useMapStore.getState();
+      if (hubs.length === 0) return;
+      const bounds = new maplibregl.LngLatBounds();
+      for (const hub of hubs) bounds.extend(hub.coords);
+      // Padding here is added to the map's own (the hero copy area).
+      map.fitBounds(bounds, { padding: 32, maxZoom: view.zoom, duration });
+    };
+    fitRoutesRef.current = fitRoutes;
+    fitRoutes(0);
+    let fittedOnce = useMapStore.getState().hubs.length > 0;
+    const unsubscribeFit = useMapStore.subscribe((state, prev) => {
+      if (state.hubs === prev.hubs) return;
+      // First routes: place them instantly (no slide on load); later: glide.
+      fitRoutes(!fittedOnce || reducedMotionRef.current ? 0 : 600);
+      fittedOnce = true;
+    });
+
+    // Route cities are named by our hub labels; the basemap skips those names.
+    let routesBeforeId: string | undefined;
+    const syncPlaceNames = () => {
+      if (!styleReady) return;
+      const { showLabels, hubs } = useMapStore.getState();
+      setHubLabels(map, hubs, showLabels);
+      hidePlaceNames(map, showLabels ? hubs.map((h) => h.name) : []);
+    };
+
+    map.on("style.load", () => {
+      styleReady = true;
+      applyBasemapTheme(map);
+      applyLabelZoomLadder(map);
+      labelLayerIds = visibleLabelLayerIds(map);
+      if (hidesLabelsInCode(appliedBasemap)) setStyleLabelsVisible(map, false, labelLayerIds);
+      addHubLabels(map);
+      routesBeforeId = routesBeforeLayerId(map);
+      syncPlaceNames();
+    });
+    const unsubscribePlaceNames = useMapStore.subscribe((state, prev) => {
+      if (state.hubs !== prev.hubs || state.showLabels !== prev.showLabels) syncPlaceNames();
+    });
 
     // Basemap switches go through the store; keep track to avoid reloading.
     const unsubscribe = useMapStore.subscribe((state) => {
-      if (state.basemap !== appliedBasemap) {
-        appliedBasemap = state.basemap;
-        map.setStyle(BASEMAPS[state.basemap]);
+      if (state.basemap === appliedBasemap) return;
+      const previousUrl = basemapStyleUrl(appliedBasemap);
+      appliedBasemap = state.basemap;
+      if (basemapStyleUrl(appliedBasemap) !== previousUrl) {
+        styleReady = false;
+        map.setStyle(basemapStyleUrl(appliedBasemap), { diff: false });
+      } else if (styleReady) {
+        // Same style for both views: just toggle its label layers.
+        setStyleLabelsVisible(map, !hidesLabelsInCode(appliedBasemap), labelLayerIds);
       }
     });
 
@@ -213,7 +280,9 @@ export function RouteMapViewport({
       }
     });
 
-    const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
+    // Interleaved: deck.gl draws inside the map's own WebGL context, so routes
+    // sit under the map's labels (beforeId) instead of on a canvas above them.
+    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
     map.addControl(overlay as unknown as maplibregl.IControl);
 
     const setCursor = (pointer: boolean) => {
@@ -225,10 +294,26 @@ export function RouteMapViewport({
     let visible = true;
     const startMs = performance.now();
 
+    // Inputs of the last frame drawn with reduced motion (see below).
+    let lastStillInputs: unknown[] | null = null;
+
     const tick = (now: number) => {
       const store = useMapStore.getState();
       const elapsedSec = (now - startMs) * 0.001;
       const reduceMotion = reducedMotionRef.current;
+
+      // With reduced motion nothing animates, so redraw only when an input
+      // changes: in interleaved mode every setProps repaints the whole map.
+      if (reduceMotion) {
+        const inputs = [store.hoveredRouteId, store.hoveredStrandId, strandPathsRef.current, store.hubs, routesBeforeId];
+        if (lastStillInputs?.every((value, i) => value === inputs[i])) {
+          rafId = running ? requestAnimationFrame(tick) : 0;
+          return;
+        }
+        lastStillInputs = inputs;
+      } else {
+        lastStillInputs = null;
+      }
 
       const dotPositions: DotRenderPoint[] = [];
       for (const dot of dotsRef.current) {
@@ -259,7 +344,7 @@ export function RouteMapViewport({
       overlay.setProps({
         layers: buildDeckLayers({
           palette: PALETTE,
-          showLabels: store.showLabels,
+          beforeId: routesBeforeId,
           hoveredRouteId: store.hoveredRouteId,
           hoveredStrandId: store.hoveredStrandId,
           strandPaths: strandPathsRef.current,
@@ -308,6 +393,9 @@ export function RouteMapViewport({
       intersection.disconnect();
       document.removeEventListener("visibilitychange", syncLoop);
       unsubscribe();
+      unsubscribePlaceNames();
+      unsubscribeFit();
+      fitRoutesRef.current = null;
       overlay.finalize();
       map.remove();
       mapRef.current = null;
@@ -322,17 +410,22 @@ export function RouteMapViewport({
     paddingRef.current = next ?? undefined;
     const map = mapRef.current;
     if (!map || !next) return;
-    map.easeTo({
-      padding: { top: 0, right: 0, bottom: 0, left: 0, ...next },
-      duration: reducedMotionRef.current ? 0 : 300,
-    });
-  }, [paddingKey]);
+    const full = { top: 0, right: 0, bottom: 0, left: 0, ...next };
+    if (fitRoutesRef.current && !userMovedRef.current && variant === "embedded") {
+      // Re-frame the routes in the new free area.
+      map.setPadding(full);
+      fitRoutesRef.current(reducedMotionRef.current ? 0 : 300);
+      return;
+    }
+    map.easeTo({ padding: full, duration: reducedMotionRef.current ? 0 : 300 });
+  }, [paddingKey, variant]);
 
   // Programmatic camera flights requested through the store.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !cameraTarget || appliedCameraIdRef.current === cameraTarget.requestId) return;
     appliedCameraIdRef.current = cameraTarget.requestId;
+    userMovedRef.current = true;
     map.flyTo({
       center: cameraTarget.center,
       zoom: Math.min(MAX_CITY_ZOOM, Math.max(MIN_WORLD_ZOOM, cameraTarget.zoom)),
@@ -342,9 +435,9 @@ export function RouteMapViewport({
 
   // MapLibre forces `position: relative` on its container, so positioning
   // lives on a wrapper and the map container simply fills it. `isolate` keeps
-  // deck.gl's z-indexed canvas beneath sibling overlays (e.g. hero shading).
+  // the map's stacking context beneath sibling overlays (e.g. hero shading).
   return (
-    <div className={`${className} isolate bg-[#050a14]`}>
+    <div className={`${className} isolate`} style={{ backgroundColor: MAP_BACKDROP }}>
       <div ref={containerRef} className="h-full w-full" />
     </div>
   );

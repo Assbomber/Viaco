@@ -66,7 +66,7 @@ export function AccountMenu({ compact = false }: AccountMenuProps) {
           className={
             compact
               ? "flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#1E293B] bg-obsidian-800/90 text-slate-200 transition-colors hover:border-emerald-400/45 hover:text-emerald-300"
-              : "cursor-pointer rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+              : "cursor-pointer rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
           }
         >
           {compact ? (

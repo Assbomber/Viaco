@@ -23,3 +23,13 @@ telemetry:
   service_name: "viaco-api"
   otlp_endpoint: "otel-collector:4318"
   insecure: false
+
+# Object storage for user uploads: S3 or Cloudflare R2. Set STORAGE_ENDPOINT,
+# STORAGE_BUCKET, STORAGE_PUBLIC_BASE_URL (CDN) and the credentials in the environment.
+# The bucket, its public-read policy on trip-covers/ and CORS are provisioned
+# with the infrastructure, not by the API.
+storage:
+  region: "auto"
+  use_ssl: true
+  presign_ttl: 10m
+  ensure_bucket: false

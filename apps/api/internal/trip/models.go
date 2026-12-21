@@ -26,7 +26,7 @@ var (
 
 // UnknownCityError is returned by the store when a referenced city does not exist.
 type UnknownCityError struct {
-	Field string // "origin_city_id" or "destination_city_id"
+	Field string // "origin_city_id" or "destinations[i].city_id"
 }
 
 func (e *UnknownCityError) Error() string { return "unknown city in " + e.Field }
@@ -48,6 +48,17 @@ type Host struct {
 	AvatarURL string `json:"avatar_url"`
 }
 
+// Stop is one city on a trip's route, in travel order. The origin (position 0)
+// has no arrival date and leaves on the trip's departure date; the final
+// destination has no departure date (the trip ends there); every stop in
+// between has the host's tentative arrival and departure dates.
+type Stop struct {
+	Position      int   `json:"position"`
+	City          City  `json:"city"`
+	ArrivalDate   *Date `json:"arrival_date"`   // null for the origin
+	DepartureDate *Date `json:"departure_date"` // null for the final destination
+}
+
 // ItineraryItem is one step of a trip's plan, in display order.
 type ItineraryItem struct {
 	Position    int    `json:"position"`
@@ -61,8 +72,11 @@ type Trip struct {
 	ID               string          `json:"id"`
 	Host             Host            `json:"host"`
 	Origin           City            `json:"origin"`
-	Destination      City            `json:"destination"`
+	Destination      City            `json:"destination"` // the final destination
+	Stops            []Stop          `json:"stops"`       // origin first, then every destination
 	DepartureDate    Date            `json:"departure_date"`
+	EndDate          Date            `json:"end_date"`
+	DurationDays     int             `json:"duration_days"`
 	OpenSeats        int             `json:"open_seats"`
 	SeatsFilled      int             `json:"seats_filled"`
 	SeatsAvailable   int             `json:"seats_available"`
@@ -70,7 +84,8 @@ type Trip struct {
 	CostPerSeatMinor int64           `json:"cost_per_seat_minor"`
 	EstTotalMinor    int64           `json:"estimated_total_minor"`
 	Summary          string          `json:"summary"`
-	CoverImageURL    *string         `json:"cover_image_url"`
+	CoverImageKey    *string         `json:"-"`               // object storage key, stored
+	CoverImageURL    *string         `json:"cover_image_url"` // public URL, derived from the key
 	Status           Status          `json:"status"`
 	Itinerary        []ItineraryItem `json:"itinerary,omitempty"` // detail responses only
 	PublishedAt      *time.Time      `json:"published_at"`
@@ -81,7 +96,13 @@ type Trip struct {
 // fillDerived sets the fields computed from stored columns.
 func (t *Trip) fillDerived() {
 	t.SeatsAvailable = t.OpenSeats - t.SeatsFilled
+	t.DurationDays = DurationDays(t.DepartureDate, t.EndDate)
 	t.EstTotalMinor = EstimatedTotalMinor(t.CostPerSeatMinor, t.OpenSeats)
+}
+
+// DurationDays is the trip length counting both the departure and end day.
+func DurationDays(departure, end Date) int {
+	return int(end.Sub(departure.Time).Hours()/24) + 1
 }
 
 // EstimatedTotalMinor is the trip's total estimated cost: the per-seat split

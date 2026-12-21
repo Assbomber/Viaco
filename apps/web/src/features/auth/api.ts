@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiUrl } from "@/lib/api/client";
+import { ApiError, apiFetch, browserApiUrl } from "@/lib/api/client";
 import type { AuthUser } from "./types";
 
 /**
@@ -9,7 +9,7 @@ import type { AuthUser } from "./types";
 
 /** Full-page redirect target that starts Sign in with Google. */
 export function getGoogleLoginUrl(): string {
-  return apiUrl("/auth/google/login");
+  return browserApiUrl("/auth/google/login");
 }
 
 /** Current user, or `null` when signed out (401). Throws on other failures. */

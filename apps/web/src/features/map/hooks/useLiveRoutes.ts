@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { TRIP_PUBLISHED_EVENT } from "@/features/trips/api";
 import { useMapStore } from "../store/useMapStore";
 
 /** How often an open map refreshes its routes. */
@@ -29,10 +30,13 @@ export function useLiveRoutes(): void {
       if (document.visibilityState === "visible" && Date.now() - lastLoad >= REFRESH_INTERVAL_MS) refresh();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    // A trip published from this tab shows up without waiting for the next tick.
+    window.addEventListener(TRIP_PUBLISHED_EVENT, refresh);
 
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener(TRIP_PUBLISHED_EVENT, refresh);
     };
   }, []);
 }

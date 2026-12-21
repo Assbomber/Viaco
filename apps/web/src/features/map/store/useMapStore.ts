@@ -76,7 +76,7 @@ export const useMapStore = create<MapStoreState>((set, get) => ({
   view: "regional",
   tierFilter: "all",
   showLabels: true,
-  basemap: "clean",
+  basemap: "labels",
   drawerOpen: false,
   dateWindowDays: 90,
 

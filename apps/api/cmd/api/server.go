@@ -10,8 +10,10 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/internal/auth"
 	"github.com/Assbomber/Viaco/apps/api/internal/mapfeed"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
+	"github.com/Assbomber/Viaco/apps/api/internal/platform/storage"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/telemetry"
 	"github.com/Assbomber/Viaco/apps/api/internal/trip"
+	"github.com/Assbomber/Viaco/apps/api/internal/upload"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -67,11 +69,44 @@ func initHandlers(cfg config.Config, e *echo.Echo, pool *pgxpool.Pool) {
 	// Versioned public API.
 	v1 := e.Group("/v1")
 
+	// Uploads: presigned URLs for user files (trip cover images) in object storage.
+	uploads := initUploads(cfg)
+	upload.NewHandler(uploads).RegisterRoutes(v1, authHandler.RequireAuth)
+
 	// Trips: hosted routes, their itinerary and the cities they connect.
-	tripHandler := trip.NewHandler(trip.NewPostgresStore(pool))
+	var covers trip.CoverImages
+	if uploads != nil {
+		covers = uploads
+	}
+	tripHandler := trip.NewHandler(trip.NewPostgresStore(pool), covers)
 	tripHandler.RegisterRoutes(v1, authHandler.RequireAuth)
 
 	// Live map: published trips aggregated into corridors.
 	mapHandler := mapfeed.NewHandler(mapfeed.NewPostgresStore(pool))
 	mapHandler.RegisterRoutes(v1.Group("/map"))
+}
+
+// initUploads connects object storage, or returns nil (uploads disabled) when
+// it is not configured. In dev it also creates and configures the bucket.
+func initUploads(cfg config.Config) *upload.Service {
+	if !cfg.Storage.Enabled() {
+		slog.Warn("object storage not configured (STORAGE_ENDPOINT / STORAGE_ACCESS_KEY_ID / STORAGE_SECRET_ACCESS_KEY); uploads disabled")
+		return nil
+	}
+	client, err := storage.New(cfg.Storage)
+	if err != nil {
+		slog.Error("init object storage", "err", err)
+		os.Exit(1)
+	}
+	if cfg.Storage.EnsureBucket {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := client.EnsureBucket(ctx, upload.PublicPrefixes(), []string{cfg.Web.URL})
+		cancel()
+		if err != nil {
+			// Keep the API up (the map and browsing don't need storage); uploads will fail until fixed.
+			slog.Error("prepare storage bucket; is `make infra-up` running?", "err", err, "bucket", cfg.Storage.Bucket)
+		}
+	}
+	slog.Info("object storage enabled", "endpoint", cfg.Storage.Endpoint, "bucket", cfg.Storage.Bucket)
+	return upload.NewService(client)
 }

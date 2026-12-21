@@ -55,7 +55,7 @@ export function WorldMapDashboard() {
   }, [feedStatus, flyToHub, showToast]);
 
   return (
-    <main ref={mainRef} className="relative h-dvh w-screen overflow-hidden bg-obsidian-950 text-slate-50">
+    <main ref={mainRef} className="fixed inset-0 overflow-hidden bg-obsidian-950 text-slate-50">
       <RouteMapViewport ref={viewportRef} reducedMotion={reducedMotion} />
 
       <MapTooltip hoverInfo={hoverInfo} width={size.width} height={size.height} />

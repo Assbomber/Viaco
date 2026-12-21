@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountMenu } from "@/features/auth/components/AccountMenu";
+import { HostRouteButton } from "@/features/trips/components/HostRouteButton";
 import { BrandMark } from "./BrandMark";
 
 const NAV_LINKS = [
@@ -21,23 +22,26 @@ export function SiteHeader() {
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <BrandMark />
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+        {/* From lg: below that the header keeps its actions; these are anchors further down the page. */}
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-white"
+              className="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-white"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <HostRouteButton />
           <AccountMenu />
+          {/* From sm up: on phones the hero's live map has its own "Open full map" button. */}
           <Link
             href="/map"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:bg-emerald-400 active:scale-95 sm:px-4 sm:text-sm"
+            className="hidden items-center gap-2 rounded-xl whitespace-nowrap bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:bg-emerald-400 active:scale-95 sm:inline-flex sm:px-4 sm:text-sm"
           >
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-radar-pulse rounded-full bg-slate-950/60" />

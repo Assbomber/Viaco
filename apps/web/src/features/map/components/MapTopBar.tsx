@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { AccountMenu } from "@/features/auth/components/AccountMenu";
+import { HostRouteButton } from "@/features/trips/components/HostRouteButton";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useMapStore } from "../store/useMapStore";
@@ -106,6 +107,7 @@ export function MapTopBar() {
           </span>
         </div>
 
+        <HostRouteButton compact />
         <AccountMenu compact />
       </GlassPanel>
     </header>

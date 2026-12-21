@@ -1,3 +1,16 @@
+DROP TABLE IF EXISTS map_snapshot_meta;
+DROP TABLE IF EXISTS map_snapshot_cities;
+DROP TABLE IF EXISTS map_snapshot_legs;
+DROP TABLE IF EXISTS map_city_days;
+DROP TABLE IF EXISTS map_leg_days;
+DROP TABLE IF EXISTS search_day_counts;
+DROP TABLE IF EXISTS trip_segments;
+DROP INDEX IF EXISTS idx_trips_host_departure;
+DROP INDEX IF EXISTS idx_trip_stops_city_arrival;
+DROP INDEX IF EXISTS idx_trip_stops_city_departure;
 DROP TABLE IF EXISTS trip_itinerary_items;
+DROP TABLE IF EXISTS trip_stops;
 DROP TABLE IF EXISTS trips;
+DROP TABLE IF EXISTS city_names;
 DROP TABLE IF EXISTS cities;
+DROP EXTENSION IF EXISTS pg_trgm;

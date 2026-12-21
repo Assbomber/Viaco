@@ -8,6 +8,7 @@ import { MapFeedStatus } from "@/features/map/components/MapFeedStatus";
 import { MapTooltip } from "@/features/map/components/MapTooltip";
 import type { RouteMapViewportHandle } from "@/features/map/components/RouteMapViewport";
 import { useLiveRoutes } from "@/features/map/hooks/useLiveRoutes";
+import { MAP_BACKDROP } from "@/features/map/lib/basemaps";
 import { TIER_LEGEND } from "@/features/map/lib/palettes";
 import { useMapStore } from "@/features/map/store/useMapStore";
 import { useElementSize } from "@/hooks/useElementSize";
@@ -16,7 +17,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 /** Static backdrop shown while the map loads, or if WebGL is unavailable. */
 function MapBackdrop({ loading = false }: { loading?: boolean }) {
   return (
-    <div className="absolute inset-0 bg-[#050a14]">
+    <div className="absolute inset-0" style={{ backgroundColor: MAP_BACKDROP }}>
       <div
         aria-hidden
         className="absolute inset-0 bg-[linear-gradient(rgba(30,41,59,0.28)_1px,transparent_1px),linear-gradient(90deg,rgba(30,41,59,0.28)_1px,transparent_1px)] bg-[size:64px_64px]"
@@ -39,9 +40,10 @@ const RouteMapViewport = dynamic(
 
 /**
  * The live 2D route map embedded behind the homepage hero: same map as
- * /map, with page-friendly gestures and room left for the hero copy.
+ * /map, with page-friendly gestures and room left for the hero copy
+ * (`copyBottom`: where the copy ends, used below lg where it overlays the map).
  */
-export function HomeLiveMap() {
+export function HomeLiveMap({ copyBottom = 0 }: { copyBottom?: number }) {
   const viewportRef = useRef<RouteMapViewportHandle | null>(null);
   const [containerRef, size] = useElementSize<HTMLDivElement>();
   const reducedMotion = useReducedMotion();
@@ -63,7 +65,11 @@ export function HomeLiveMap() {
       ? undefined
       : size.width >= 1024
         ? { left: Math.round(size.width * 0.44), top: 40, bottom: 90, right: 40 }
-        : { top: Math.round(size.height * 0.56), bottom: 56 };
+        : {
+            // Below the hero copy (measured by HomeHero, which keeps 320px of map under it).
+            top: Math.min(copyBottom ? copyBottom + 28 : Math.round(size.height * 0.56), size.height - 240),
+            bottom: 56,
+          };
 
   return (
     <div ref={containerRef} className="absolute inset-0">

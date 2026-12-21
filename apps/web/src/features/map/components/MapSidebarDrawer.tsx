@@ -16,11 +16,14 @@ export function MapSidebarDrawer() {
       aria-label="Route filters and list"
       aria-hidden={!drawerOpen}
       inert={!drawerOpen}
-      className={`fixed top-[72px] bottom-4 left-4 z-30 flex w-[312px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl transition-transform duration-300 ease-out ${
+      // Phones: a near full-screen sheet above the top bar (which wraps to two
+      // rows there). From sm: a panel under the top bar, beside the map.
+      className={`fixed inset-2 z-40 flex flex-col overflow-hidden rounded-2xl transition-transform duration-300 ease-out sm:inset-auto sm:top-[72px] sm:bottom-4 sm:left-4 sm:z-30 sm:w-[312px] sm:max-w-[calc(100vw-2rem)] ${
         drawerOpen ? "translate-x-0" : "-translate-x-[120%]"
       }`}
     >
-      <GlassPanel className="flex h-full flex-col overflow-hidden rounded-2xl">
+      {/* Solid on phones, where it covers the map; glass beside the map from sm. */}
+      <GlassPanel className="flex h-full flex-col overflow-hidden rounded-2xl max-sm:bg-obsidian-900!">
         <div className="flex items-center justify-between border-b border-[#1E293B]/80 px-4 py-3">
           <div>
             <h2 className="font-display text-sm font-bold text-white">Live routes</h2>
@@ -30,7 +33,7 @@ export function MapSidebarDrawer() {
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close panel"
-            className="cursor-pointer rounded-lg p-1.5 text-[#94A3B8] transition-colors hover:bg-[#182235] hover:text-[#F8FAFC]"
+            className="-m-1 cursor-pointer rounded-lg p-2.5 text-[#94A3B8] transition-colors hover:bg-[#182235] hover:text-[#F8FAFC]"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

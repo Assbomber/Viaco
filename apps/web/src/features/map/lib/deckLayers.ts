@@ -1,5 +1,5 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
+import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type {
   ArrivalRipple,
   CityHub,
@@ -14,6 +14,12 @@ import type {
 import { getTierColors } from "./palettes";
 import { lerpRgb } from "./geospatial";
 
+/**
+ * Props for drawing inside the MapLibre map (MapboxOverlay, interleaved):
+ * `beforeId` puts the layer under that map layer, so labels stay on top.
+ */
+type InMap = { beforeId?: string };
+
 export interface DotRenderPoint {
   position: LngLat;
   color: RGB;
@@ -23,7 +29,8 @@ export interface DotRenderPoint {
 
 export interface BuildDeckLayersParams {
   palette: MapPalette;
-  showLabels: boolean;
+  /** Map layer the routes are drawn under (the first label layer). */
+  beforeId?: string;
   hoveredRouteId: string | null;
   hoveredStrandId: string | null;
   strandPaths: StrandPath[];
@@ -38,11 +45,12 @@ export interface BuildDeckLayersParams {
 
 /**
  * Builds the deck.gl layer stack, bottom to top: one strand per traveler,
- * moving dots, arrival ripples, city hubs and labels.
+ * moving dots, arrival ripples and city hubs. City names are map labels
+ * (hubLabels.ts), drawn above all of these.
  */
 export function buildDeckLayers({
   palette,
-  showLabels,
+  beforeId,
   hoveredRouteId,
   hoveredStrandId,
   strandPaths,
@@ -76,7 +84,8 @@ export function buildDeckLayers({
   };
 
   layers.push(
-    new PathLayer<StrandPath>({
+    new PathLayer<StrandPath, InMap>({
+      beforeId,
       id: "viaco-static-strands",
       data: strandPaths,
       pickable: true,
@@ -112,7 +121,8 @@ export function buildDeckLayers({
   );
 
   layers.push(
-    new ScatterplotLayer<DotRenderPoint>({
+    new ScatterplotLayer<DotRenderPoint, InMap>({
+      beforeId,
       id: "viaco-dot-glows",
       data: dotPositions,
       getPosition: (d) => d.position,
@@ -121,7 +131,8 @@ export function buildDeckLayers({
       radiusMaxPixels: 9.5,
       getFillColor: (d) => (d.isHovered ? [255, 255, 255, 160] : [...d.color, 90]),
     }),
-    new ScatterplotLayer<DotRenderPoint>({
+    new ScatterplotLayer<DotRenderPoint, InMap>({
+      beforeId,
       id: "viaco-dot-cores",
       data: dotPositions,
       getPosition: (d) => d.position,
@@ -133,7 +144,8 @@ export function buildDeckLayers({
       getFillColor: [255, 255, 255, 255],
       getLineColor: (d) => [...d.color, 255],
     }),
-    new ScatterplotLayer<ArrivalRipple>({
+    new ScatterplotLayer<ArrivalRipple, InMap>({
+      beforeId,
       id: "viaco-ripples",
       data: ripples,
       getPosition: (d) => d.coords,
@@ -148,7 +160,8 @@ export function buildDeckLayers({
         return [...cA, Math.round((1 - d.age) * 195)];
       },
     }),
-    new ScatterplotLayer<CityHub>({
+    new ScatterplotLayer<CityHub, InMap>({
+      beforeId,
       id: "viaco-hub-halos",
       data: hubs,
       getPosition: (d) => d.coords,
@@ -157,7 +170,8 @@ export function buildDeckLayers({
       radiusMaxPixels: 17 * pulseFactor,
       getFillColor: [...palette.halo, 52],
     }),
-    new ScatterplotLayer<CityHub>({
+    new ScatterplotLayer<CityHub, InMap>({
+      beforeId,
       id: "viaco-hub-cores",
       data: hubs,
       pickable: true,
@@ -188,31 +202,6 @@ export function buildDeckLayers({
       },
     })
   );
-
-  if (showLabels) {
-    layers.push(
-      new TextLayer<CityHub>({
-        id: "viaco-hub-labels",
-        data: hubs,
-        getPosition: (d) => d.coords,
-        getText: (d) => d.name,
-        getColor: [230, 234, 245, 225],
-        getSize: 11,
-        sizeUnits: "pixels",
-        getPixelOffset: [10, -8],
-        getTextAnchor: "start",
-        getAlignmentBaseline: "center",
-        fontFamily: "Inter, -apple-system, sans-serif",
-        fontWeight: 600,
-        fontSettings: { sdf: true },
-        // City names come from the API, so build the glyph atlas from them (e.g. "São Paulo").
-        characterSet: "auto",
-        outlineWidth: 3,
-        outlineColor: [7, 11, 20, 225],
-        billboard: true,
-      })
-    );
-  }
 
   return layers;
 }

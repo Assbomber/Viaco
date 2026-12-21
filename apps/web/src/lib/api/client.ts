@@ -1,11 +1,14 @@
 /**
  * Minimal typed HTTP client for the Viaco Go API.
  *
- * Base URL: `NEXT_PUBLIC_API_URL` (set in the repo-root `.env`), defaulting to
- * the local API. It is public because the browser calls the API directly
- * (auth uses an HttpOnly session cookie, so requests opt into credentials).
+ * In the browser every call goes through this app's `/api` proxy (the rewrite
+ * in next.config.ts), so the HttpOnly session cookie is first-party and no
+ * CORS is needed. On the server (rendering, `"use cache"`) there is no origin
+ * to be relative to, so it calls the API directly at `API_ORIGIN`, falling
+ * back to `NEXT_PUBLIC_API_URL` and then the local API.
  */
 
+const BROWSER_API_BASE = "/api";
 const DEFAULT_API_URL = "http://localhost:8080";
 const DEFAULT_TIMEOUT_MS = 6000;
 
@@ -13,21 +16,39 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly path: string
+    readonly path: string,
+    /** Per-field messages from a 422 response, e.g. `{ open_seats: "must be between 1 and 50" }`. */
+    readonly fields: Record<string, string> = {}
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
+/** Body of an API error response: `{"error": "...", "fields": {...}}`. */
+interface ApiErrorBody {
+  error?: string;
+  fields?: Record<string, string>;
+}
+
 export function getApiBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
+  if (typeof window !== "undefined") return BROWSER_API_BASE;
+  const raw = process.env.API_ORIGIN?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
   return raw.replace(/\/+$/, "");
 }
 
-/** Absolute URL for a path on the API, e.g. for full-page redirects. */
+/** URL for a call to the API from wherever this code runs (fetch). */
 export function apiUrl(path: string): string {
   return `${getApiBaseUrl()}${path}`;
+}
+
+/**
+ * URL for a browser navigation to the API (links, redirects), through this
+ * app's `/api` proxy. The same on the server and in the browser, so it is safe
+ * to render into HTML (`href`) without a hydration mismatch.
+ */
+export function browserApiUrl(path: string): string {
+  return `${BROWSER_API_BASE}${path}`;
 }
 
 interface ApiFetchOptions extends Omit<RequestInit, "signal"> {
@@ -58,7 +79,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   if (!response.ok) {
-    throw new ApiError(`API responded ${response.status}`, response.status, path);
+    const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+    throw new ApiError(body?.error || `API responded ${response.status}`, response.status, path, body?.fields ?? {});
   }
   if (response.status === 204) return undefined as T;
 

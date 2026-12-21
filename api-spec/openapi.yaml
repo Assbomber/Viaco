@@ -27,6 +27,8 @@ tags:
     description: Places a route can start or end in.
   - name: Trips
     description: Routes hosted by users ("Host a Live Route").
+  - name: Uploads
+    description: Presigned uploads of user files (trip cover images) to object storage.
   - name: Map
     description: Aggregated data for the live route map.
 
@@ -112,12 +114,28 @@ paths:
   /v1/cities:
     get:
       tags: [Cities]
-      summary: List cities
-      description: Active cities, alphabetically. Feeds the From / To City dropdowns. Cacheable for an hour.
-      operationId: listCities
+      summary: Search cities
+      description: |
+        Fuzzy search over the city catalog (GeoNames, about 160k places; loaded by `make sync-cities`).
+        Feeds the city pickers. Matches a city's name, its alternate names ("bombay" finds Mumbai)
+        and close spellings ("banglore" finds Bengaluru); input is compared without case, accents or
+        punctuation. Ranking: the city's own name equal to the input, then an alternate name equal
+        to it, then names starting with it (own names first, bigger places first), then close
+        spellings. Input under 3 characters matches by prefix only. Cacheable for an hour.
+      operationId: searchCities
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: What the user typed (up to 100 characters, with at least one letter or digit).
+          schema: { type: string, maxLength: 100 }
+          example: banglore
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 8 }
       responses:
         "200":
-          description: All active cities.
+          description: Matching active cities, best match first.
           content:
             application/json:
               schema:
@@ -127,6 +145,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/City" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /v1/trips:
@@ -139,7 +158,7 @@ paths:
       operationId: listTrips
       parameters:
         - { name: origin, in: query, description: Origin city id., schema: { $ref: "#/components/schemas/CityId" } }
-        - { name: destination, in: query, description: Destination city id., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: destination, in: query, description: Final destination city id (intermediate stops are not matched)., schema: { $ref: "#/components/schemas/CityId" } }
         - { name: from, in: query, description: Earliest departure (inclusive). Defaults to today; earlier values are ignored., schema: { type: string, format: date } }
         - { name: to, in: query, description: Latest departure (inclusive)., schema: { type: string, format: date } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -166,14 +185,17 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/CreateTripRequest" }
             example:
-              origin_city_id: bengaluru
-              destination_city_id: goa
+              origin_city_id: mumbai
+              destinations:
+                - { city_id: goa, arrival_date: "2027-01-16", departure_date: "2027-01-18" }
+                - { city_id: hampi, arrival_date: "2027-01-18" }
               departure_date: "2027-01-15"
+              duration_days: 5
               open_seats: 3
               currency: INR
               cost_per_seat_minor: 450000
               summary: Weekend in Goa, splitting fuel and a villa.
-              cover_image_url: null
+              cover_image_key: trip-covers/7b0e0c52-8f3e-4b7e-9a51-1d2f3c4b5a69/0f8e3a1c-2b4d-4e6f-8a9b-c1d2e3f4a5b6.webp
               itinerary:
                 - { title: "Day 1: Drive down", description: Leave at 6am via the Ghats. }
                 - { title: "Day 2: Beaches", description: "" }
@@ -224,6 +246,49 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/uploads:
+    post:
+      tags: [Uploads]
+      summary: Create a presigned upload
+      description: |
+        Returns a short-lived URL the browser uploads one file to, straight to object
+        storage (the file never passes through the API):
+
+        1. `POST /v1/uploads` with the file's purpose, type and exact size.
+        2. `PUT` the file to `upload_url` with `headers` (the browser sets `Content-Length`).
+           Storage rejects a different type or size, or an expired URL, with `403`.
+        3. Send `key` where it is used, e.g. `cover_image_key` on `POST /v1/trips`;
+           that endpoint checks the key is the caller's and the object exists.
+
+        Keys are `<prefix>/<user id>/<random uuid>.<ext>`. Objects under public
+        prefixes (`trip-covers/`) are readable by anyone with the URL.
+      operationId: createUpload
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUploadRequest" }
+            example: { purpose: trip_cover, content_type: image/webp, content_length: 184320 }
+      responses:
+        "201":
+          description: Upload URL created.
+          headers:
+            Cache-Control: { schema: { type: string }, description: "`no-store`" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignedUpload" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503":
+          description: Object storage is not configured on this server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /v1/me/trips:
     get:
@@ -311,7 +376,8 @@ components:
             error: validation failed
             fields:
               departure_date: must not be in the past
-              open_seats: must be between 1 and 50
+              open_seats: must be between 1 and 8
+              destinations[1].arrival_date: must not be before the previous stop
     InternalError:
       description: Unexpected server error. Details are logged, not returned.
       content:
@@ -356,7 +422,11 @@ components:
     CityId:
       type: string
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
-      examples: [bengaluru, new-york]
+      description: >-
+        Readable, stable slug. The best-known place gets the plain name; others with the same name
+        get the country code added, then the region (e.g. manali for the bigger Manali in Tamil Nadu,
+        manali-in for the hill station in Himachal Pradesh).
+      examples: [bengaluru, goa, manali-in]
 
     City:
       type: object
@@ -364,7 +434,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/CityId" }
         name: { type: string, examples: [New York] }
-        region: { type: string, examples: [USA] }
+        region: { type: string, description: "State or province; empty for a region itself (e.g. Goa).", examples: [Karnataka] }
         country_code: { type: string, pattern: "^[A-Z]{2}$", description: ISO 3166-1 alpha-2. }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
@@ -372,7 +442,7 @@ components:
     Currency:
       type: string
       description: ISO 4217 code. Lower case is accepted on input.
-      enum: [INR, USD, EUR, GBP, AED, SGD, THB, JPY, AUD, IDR, NPR]
+      enum: [INR, USD, EUR, GBP, AED, SGD, THB, JPY, AUD, CAD, IDR, NPR]
 
     ItineraryItemInput:
       type: object
@@ -388,41 +458,119 @@ components:
         title: { type: string }
         description: { type: string }
 
+    DestinationInput:
+      type: object
+      additionalProperties: false
+      required: [city_id, arrival_date]
+      description: |
+        The final destination has an arrival but no departure (the trip ends
+        there), just as the origin has a departure but no arrival.
+      properties:
+        city_id: { $ref: "#/components/schemas/CityId" }
+        arrival_date:
+          type: string
+          format: date
+          description: |
+            Tentative arrival. On or after the trip's departure date (first
+            destination) or the previous destination's departure date (the same
+            day is allowed), and within the trip's 60 days.
+        departure_date:
+          type: [string, "null"]
+          format: date
+          description: |
+            Tentative departure from this city. Required for every destination
+            except the final one, on or after its arrival date and within the
+            trip's 60 days. Must be omitted or null for the final destination
+            (`destinations[i].departure_date: must be empty: the trip ends at the
+            final destination`).
+
     CreateTripRequest:
       type: object
       additionalProperties: false
-      required: [origin_city_id, destination_city_id, departure_date, open_seats, currency, cost_per_seat_minor]
+      required:
+        [origin_city_id, destinations, departure_date, duration_days, open_seats, currency, cost_per_seat_minor, summary, itinerary]
+      description: |
+        Validation errors on destinations are keyed by row, e.g.
+        `destinations[1].city_id` or `destinations[0].arrival_date`.
       properties:
         origin_city_id: { $ref: "#/components/schemas/CityId" }
-        destination_city_id:
-          allOf: [{ $ref: "#/components/schemas/CityId" }]
-          description: Must differ from the origin.
+        destinations:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: |
+            In travel order; the last one is the final destination. One entry is a
+            simple A → B trip. A city may appear only once, and never as the origin.
+          items: { $ref: "#/components/schemas/DestinationInput" }
         departure_date:
           type: string
           format: date
           description: From yesterday (UTC, to allow for time zones behind UTC) to 365 days ahead.
+        duration_days:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: Trip length counting the departure day; at least long enough to cover the arrival at the final destination.
         open_seats:
           type: integer
           minimum: 1
-          maximum: 50
+          maximum: 8
           description: Seats offered to travelers, excluding the host.
         currency: { $ref: "#/components/schemas/Currency" }
         cost_per_seat_minor:
           type: integer
           format: int64
-          minimum: 0
+          minimum: 1
           maximum: 10000000000
-          description: Estimated cost split per seat, in minor units.
-        summary: { type: string, maxLength: 2000, default: "" }
-        cover_image_url:
+          description: Estimated cost split per seat, in minor units. At least one whole unit (₹1, $1, ¥1).
+        summary: { type: string, minLength: 1, maxLength: 2000 }
+        cover_image_key:
           type: [string, "null"]
-          format: uri
-          maxLength: 2048
-          description: Absolute http(s) URL. Blank is treated as null.
+          maxLength: 256
+          description: |
+            `key` from `POST /v1/uploads` (purpose `trip_cover`) after the file was uploaded.
+            Must be the caller's own upload of a JPEG, PNG or WebP of at most 5 MiB.
+            Blank is treated as null.
         itinerary:
           type: array
+          minItems: 1
           maxItems: 30
+          description: At least one non-blank row (blank rows are dropped first).
           items: { $ref: "#/components/schemas/ItineraryItemInput" }
+
+    CreateUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose, content_type, content_length]
+      properties:
+        purpose:
+          type: string
+          enum: [trip_cover]
+          description: What the file is for; decides the key prefix and limits.
+        content_type:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        content_length:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 5242880
+          description: Exact size of the file in bytes (5 MiB max for `trip_cover`).
+
+    PresignedUpload:
+      type: object
+      required: [key, upload_url, method, headers, expires_at]
+      properties:
+        key:
+          type: string
+          examples: [trip-covers/7b0e0c52-8f3e-4b7e-9a51-1d2f3c4b5a69/0f8e3a1c-2b4d-4e6f-8a9b-c1d2e3f4a5b6.webp]
+        upload_url: { type: string, format: uri, description: Presigned object storage URL. }
+        method: { type: string, enum: [PUT] }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+          description: Headers to send with the upload, exactly as given (they are signed).
+        expires_at: { type: string, format: date-time }
 
     TripStatus:
       type: string
@@ -436,6 +584,21 @@ components:
         name: { type: string }
         avatar_url: { type: string }
 
+    Stop:
+      type: object
+      required: [position, city, arrival_date, departure_date]
+      properties:
+        position: { type: integer, minimum: 0, maximum: 10, description: 0 is the origin. }
+        city: { $ref: "#/components/schemas/City" }
+        arrival_date:
+          type: [string, "null"]
+          format: date
+          description: Tentative arrival; null for the origin.
+        departure_date:
+          type: [string, "null"]
+          format: date
+          description: Tentative departure from this city; the trip's departure date for the origin, null for the final destination.
+
     Trip:
       type: object
       required:
@@ -443,7 +606,10 @@ components:
         - host
         - origin
         - destination
+        - stops
         - departure_date
+        - end_date
+        - duration_days
         - open_seats
         - seats_filled
         - seats_available
@@ -460,8 +626,16 @@ components:
         id: { type: string, format: uuid }
         host: { $ref: "#/components/schemas/Host" }
         origin: { $ref: "#/components/schemas/City" }
-        destination: { $ref: "#/components/schemas/City" }
+        destination:
+          allOf: [{ $ref: "#/components/schemas/City" }]
+          description: The final destination (the last stop).
+        stops:
+          type: array
+          description: The route in travel order, origin first.
+          items: { $ref: "#/components/schemas/Stop" }
         departure_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        duration_days: { type: integer, description: "`end_date - departure_date + 1`" }
         open_seats: { type: integer, description: Seats offered, excluding the host. }
         seats_filled: { type: integer }
         seats_available: { type: integer, description: "`open_seats - seats_filled`" }
@@ -472,7 +646,10 @@ components:
           format: int64
           description: "`cost_per_seat_minor × (open_seats + 1)`: every seat including the host's."
         summary: { type: string }
-        cover_image_url: { type: [string, "null"], format: uri }
+        cover_image_url:
+          type: [string, "null"]
+          format: uri
+          description: Public URL of the cover image, derived from the stored upload key.
         status: { $ref: "#/components/schemas/TripStatus" }
         itinerary:
           type: array
@@ -501,10 +678,13 @@ components:
         country_code: { type: string }
         latitude: { type: number }
         longitude: { type: number }
-        travelers: { type: integer, description: Travelers departing from or arriving at this city in the window. }
+        travelers: { type: integer, description: Travelers on trips that start in, stop at or end in this city in the window (each trip once). }
 
     MapCorridor:
       type: object
+      description: |
+        Trip legs between two cities in one direction. A leg is one hop between
+        consecutive stops, so a multi-destination trip adds to several corridors.
       required: [id, origin_city_id, destination_city_id, trips, travelers, seats_available, next_departure]
       properties:
         id: { type: string, description: "`{origin}__{destination}`", examples: [bengaluru__goa] }
@@ -513,7 +693,7 @@ components:
         trips: { type: integer }
         travelers: { type: integer, description: Each trip's host plus its filled seats. }
         seats_available: { type: integer }
-        next_departure: { type: string, format: date }
+        next_departure: { type: string, format: date, description: Earliest date a trip leaves the first city of this leg. }
 
     MapSnapshot:
       type: object

@@ -29,5 +29,27 @@ services:
       - ./grafana/provisioning/viaco-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/viaco-dashboards.yaml:ro
       - ./grafana/dashboards:/etc/grafana/viaco-dashboards:ro
 
+  # S3-compatible object storage for user uploads (trip cover images). The API
+  # creates the bucket, its public-read policy and CORS on startup in dev.
+  # Production uses AWS S3 or Cloudflare R2 with the same API.
+  object-storage:
+    image: rustfs/rustfs:1.0.7
+    container_name: viaco-object-storage
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:-viaco}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:-viaco-dev-secret}
+    ports:
+      - "${STORAGE_PORT:-9000}:9000" # S3 API (presigned uploads, public reads)
+      - "${STORAGE_CONSOLE_PORT:-9001}:9001" # web console: http://localhost:9001/rustfs/console/
+    volumes:
+      - viaco_s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:9000/ || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   viaco_pgdata:
+  viaco_s3data:
