@@ -49,8 +49,8 @@ func NormalizeCityName(s string) string {
 }
 
 // searchable reports whether a normalized name is worth indexing: at least two
-// characters, Latin letters only (what hosts type) and no digits (GeoNames lists
-// codes and transliteration artefacts such as "mu0bai" among alternate names).
+// characters, Latin letters only (what hosts type) and no digits (codes and
+// transliteration artefacts such as "mu0bai" appear in GeoNames names).
 func searchable(name string) bool {
 	if utf8.RuneCountInString(name) < 2 {
 		return false

@@ -10,7 +10,7 @@ make sync-cities COUNTRIES=IN,NP    # several countries (ISO 3166-1 alpha-2, com
 make sync-cities COUNTRIES=         # every country: ~162k cities, ~20 s
 ```
 
-`cmd/sync-cities` downloads `cities1000.zip` and `admin1CodesASCII.txt` from GeoNames. To use files already on disk, run `go run ./cmd/sync-cities -data DIR`. It runs the migrations first, so it works on an empty database.
+`cmd/sync-cities` downloads `cities1000.zip`, `admin1CodesASCII.txt` and the alternate names (`alternatenames/IN.zip` for each country in `COUNTRIES`, or `alternateNamesV2.zip` for every country) from GeoNames. To use files already on disk, run `go run ./cmd/sync-cities -data DIR` with the same layout. It runs the migrations first, so it works on an empty database.
 
 **Run it after setting up a database, and again whenever the catalog should change.** Re-running is safe:
 
@@ -23,7 +23,7 @@ What gets loaded:
 
 - **Places:** populated places with over 1,000 people, without city sections or historical places.
 - **Hand-picked regions:** a few places travellers name as destinations, such as Goa (a state), are listed in `extraPlaces` in `cmd/sync-cities`.
-- **Names:** each place's own name plus its Latin-script alternate names and airport codes ("Bombay", "Bangalore", "BOM"), normalized into `city_names`.
+- **Names:** each place's own name plus its English names, current and former ("Bombay", "Bangalore", "Darjeeling"), normalized into `city_names`. They come from GeoNames' language-tagged alternate names (`alternatenames/XX.zip` per country, or `alternateNamesV2.zip` for every country); names in other languages and airport codes are left out.
 
 ## City ids
 
@@ -47,7 +47,7 @@ Places are handled most populous first, so the best-known place gets the plain s
   4. an alternate name starts with it;
   5. close spellings, closest first.
 
-  Examples: "leh" gives Leh, then Le Havre (airport code LEH). "banglore" and "bombay" find Bengaluru and Mumbai.
+  Examples: "leh" gives Leh, then Lehragaga. "banglore", "bombay" and "darjeeling" find Bengaluru, Mumbai and Darjiling.
 - **Responses** are cacheable for an hour.
 - **Known limitation:** population is not travel fame. "manali" lists Manali, Tamil Nadu (a Chennai suburb, id `manali`) above the hill station in Himachal Pradesh (`manali-in`). Results show the state, so the host can still tell them apart.
 

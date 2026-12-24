@@ -23,11 +23,8 @@ func TestReadCities(t *testing.T) {
 		m.Population != 12691836 || m.Latitude != 19.07283 || m.FeatureCode != "PPLA" {
 		t.Errorf("unexpected place: %+v", m)
 	}
-	if got := strings.Join(m.AltNames, "|"); got != "BOM|Bombay|Mumbaî" {
-		t.Errorf("alt names = %q", got)
-	}
-	if places[1].Population != 0 || places[1].AltNames != nil {
-		t.Errorf("empty population and alt names should be zero: %+v", places[1])
+	if places[1].Population != 0 {
+		t.Errorf("empty population should be zero: %+v", places[1])
 	}
 }
 
@@ -49,5 +46,31 @@ func TestReadAdmin1(t *testing.T) {
 	}
 	if names["IN.19"] != "Karnataka" || names["ID.02"] != "Bali" {
 		t.Errorf("got %v", names)
+	}
+}
+
+// Rows in the alternate names V2 format, as GeoNames lists them for Mumbai.
+const altNamesDump = "1\t1275339\ten\tMumbai\t1\t\t\t\t\t\n" +
+	"2\t1275339\tlink\thttps://en.wikipedia.org/wiki/Mumbai\t\t\t\t\t\t\n" +
+	"3\t1275339\ten\tBombay\t\t\t\t1\t\t\n" +
+	"4\t1275339\tzh\t孟买\t\t\t\t\t\t\n" +
+	"5\t1275339\t\tMumbaî\t\t\t\t\t\t\n" +
+	"6\t1275339\tiata\tBOM\t\t\t\t\t\t\n" +
+	"7\t1262463\ten\tMunnar\t\t\t\t\t\t\n"
+
+func TestReadAlternateNames(t *testing.T) {
+	names, err := ReadAlternateNames(strings.NewReader(altNamesDump),
+		map[string]bool{"en": true}, map[int64]bool{1275339: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names[1275339], "|"); got != "Mumbai|Bombay" {
+		t.Errorf("Mumbai's names = %q, want the English names only", got)
+	}
+	if _, ok := names[1262463]; ok {
+		t.Error("a place outside places should be skipped")
+	}
+	if _, err := ReadAlternateNames(strings.NewReader("1\t2\ten\n"), nil, nil); err == nil {
+		t.Error("want an error for a short row")
 	}
 }

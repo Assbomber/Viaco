@@ -15,7 +15,6 @@ type Place struct {
 	ID          int64 // geonameid
 	Name        string
 	ASCIIName   string
-	AltNames    []string // other names and spellings, e.g. "Bombay" for Mumbai
 	Latitude    float64
 	Longitude   float64
 	FeatureCode string // e.g. PPL, PPLA, PPLC (https://www.geonames.org/export/codes.html)
@@ -59,6 +58,8 @@ func ReadCities(r io.Reader) ([]Place, error) {
 }
 
 // parseCity parses one row of the geoname table (19 tab-separated columns).
+// Its alternatenames column (4th) is not read: it has every name in every
+// language with no language tag. ReadAlternateNames reads tagged names.
 func parseCity(row string) (Place, error) {
 	f := strings.Split(row, "\t")
 	if len(f) != 19 {
@@ -82,15 +83,10 @@ func parseCity(row string) (Place, error) {
 			return Place{}, fmt.Errorf("population: %w", err)
 		}
 	}
-	var alt []string
-	if f[3] != "" {
-		alt = strings.Split(f[3], ",")
-	}
 	return Place{
 		ID:          id,
 		Name:        f[1],
 		ASCIIName:   f[2],
-		AltNames:    alt,
 		Latitude:    lat,
 		Longitude:   lng,
 		FeatureCode: f[7],
@@ -114,6 +110,39 @@ func ReadAdmin1(r io.Reader) (map[string]string, error) {
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("read admin1: %w", err)
+	}
+	return names, nil
+}
+
+// ReadAlternateNames parses an alternate names file in the V2 format
+// (alternateNamesV2.txt, or a country's alternatenames/XX.txt) and returns,
+// for each place in places, its names in the given languages, in file order.
+// Languages are GeoNames codes: an ISO 639 code such as "en", or a pseudo
+// code such as "iata" (airport code), "abbr" or "link" (a URL).
+func ReadAlternateNames(r io.Reader, languages map[string]bool, places map[int64]bool) (map[int64][]string, error) {
+	names := map[int64][]string{}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), maxLineBytes)
+	for line := 1; sc.Scan(); line++ {
+		// alternateNameId, geonameid, isolanguage, alternate name, isPreferredName,
+		// isShortName, isColloquial, isHistoric, from, to.
+		f := strings.Split(sc.Text(), "\t")
+		if len(f) != 10 {
+			return nil, fmt.Errorf("alternate names line %d: want 10 columns, got %d", line, len(f))
+		}
+		if !languages[f[2]] || f[3] == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(f[1], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("alternate names line %d: geonameid: %w", line, err)
+		}
+		if places[id] {
+			names[id] = append(names[id], f[3])
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("read alternate names: %w", err)
 	}
 	return names, nil
 }

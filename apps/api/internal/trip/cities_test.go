@@ -23,8 +23,8 @@ func TestNormalizeCityName(t *testing.T) {
 }
 
 func TestSearchNames(t *testing.T) {
-	got := searchNames([]string{"Mumbai", "Mumbai"}, []string{"Mumbaî", "Bombay", "BOM", "mu0bai", "Мумбаи", "M", "bombay"})
-	want := []cityName{{"mumbai", true}, {"bombay", false}, {"bom", false}}
+	got := searchNames([]string{"Mumbai", "Mumbai"}, []string{"Mumbaî", "Bombay", "mu0bai", "Мумбаи", "M", "bombay"})
+	want := []cityName{{"mumbai", true}, {"bombay", false}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("searchNames = %v, want %v (deduped, own name first, Latin letters only, no digits, 2+ characters)", got, want)
 	}
