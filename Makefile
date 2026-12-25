@@ -19,7 +19,7 @@ export GOTOOLCHAIN := local
 API_DIR := apps/api
 WEB_DIR := apps/web
 
-.PHONY: help setup tools env hooks hooks-run dev dev-web dev-api infra-up infra-down build build-web build-api \
+.PHONY: help setup tools env hooks hooks-run dev dev-web dev-api dev-worker infra-up infra-down sync-cities build build-web build-api test-db test-storage \
         lint lint-web lint-api fmt test test-api clean clean-tools
 
 help: ## Show this help
@@ -54,7 +54,7 @@ env: ## Print shell exports for the pinned tools (use: eval "$(make env)")
 
 ## ---------- Development ----------
 
-dev: ## Run web (:3000) and API (:8080) together
+dev: ## Run web (:3000) and API (:8080) together (the worker is separate: make dev-worker)
 	@$(MAKE) -j2 --no-print-directory dev-web dev-api
 
 dev-web: ## Run only the Next.js frontend
@@ -63,15 +63,30 @@ dev-web: ## Run only the Next.js frontend
 dev-api: ## Run only the Go API
 	cd $(API_DIR) && go run ./cmd/api
 
+dev-worker: ## Run the background worker (map snapshots, nightly reconcile); not part of make dev until production runs it
+	cd $(API_DIR) && go run ./cmd/worker
+
 ## ---------- Infrastructure ----------
 
 COMPOSE_FILE := infra/docker/docker-compose.yml
+# The root .env (if present) also sets the published ports (POSTGRES_PORT, ...).
+COMPOSE := docker compose -f $(COMPOSE_FILE) $(if $(wildcard .env),--env-file .env)
 
-infra-up: ## Start local infra (Postgres + Grafana LGTM) via Docker Compose
-	docker compose -f $(COMPOSE_FILE) up -d
+infra-up: ## Start local infra (Postgres, RustFS object storage, Grafana LGTM) via Docker Compose
+	$(COMPOSE) up -d --wait
 
 infra-down: ## Stop local infra containers
-	docker compose -f $(COMPOSE_FILE) down
+	$(COMPOSE) down
+
+# Countries the city catalog holds, as comma-separated ISO 3166-1 codes. India only for now.
+#   make sync-cities                    # India (the default below)
+#   make sync-cities COUNTRIES=IN,NP    # India and Nepal
+#   make sync-cities COUNTRIES=         # every country (~160k cities)
+# Cities outside the list are removed, or hidden from search if trips use them.
+COUNTRIES ?= IN
+
+sync-cities: ## Load or refresh the city catalog (India by default; COUNTRIES=IN,NP or COUNTRIES= for all)
+	cd $(API_DIR) && go run ./cmd/sync-cities -countries "$(COUNTRIES)"
 
 ## ---------- Build ----------
 
@@ -102,6 +117,12 @@ test: test-api ## Run all tests
 
 test-api: ## Run Go tests
 	cd $(API_DIR) && go test ./...
+
+test-db: ## Integration-test trip writes against a scratch Postgres database (needs make infra-up)
+	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/projection/
+
+test-storage: ## Integration-test object storage against local RustFS (needs make infra-up)
+	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/platform/storage/
 
 ## ---------- Cleanup ----------
 

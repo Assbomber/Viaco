@@ -20,6 +20,27 @@ type Config struct {
 	Database  DatabaseConfig  `yaml:"database"`
 	Auth      AuthConfig      `yaml:"auth"`
 	Telemetry TelemetryConfig `yaml:"telemetry"`
+	Storage   StorageConfig   `yaml:"storage"`
+}
+
+// StorageConfig points at S3-compatible object storage for user uploads.
+// Uploads are disabled when Endpoint or the credentials are empty.
+type StorageConfig struct {
+	Endpoint        string        `yaml:"endpoint"` // host[:port], no scheme
+	Region          string        `yaml:"region"`
+	Bucket          string        `yaml:"bucket"`
+	UseSSL          bool          `yaml:"use_ssl"`
+	AccessKeyID     string        `yaml:"-"`
+	SecretAccessKey string        `yaml:"-"`
+	PublicBaseURL   string        `yaml:"public_base_url"` // where public objects are served, e.g. a CDN
+	PresignTTL      time.Duration `yaml:"presign_ttl"`
+	// EnsureBucket creates and configures the bucket on startup (local dev only).
+	EnsureBucket bool `yaml:"ensure_bucket"`
+}
+
+// Enabled reports whether uploads can be served.
+func (s StorageConfig) Enabled() bool {
+	return s.Endpoint != "" && s.Bucket != "" && s.AccessKeyID != "" && s.SecretAccessKey != ""
 }
 
 type ServerConfig struct {
@@ -159,6 +180,27 @@ func applyEnvOverrides(cfg *Config) error {
 	if v := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"); v != "" {
 		cfg.Telemetry.OTLPEndpoint = v
 	}
+	if v := os.Getenv("STORAGE_ENDPOINT"); v != "" {
+		cfg.Storage.Endpoint = v
+	}
+	if v := os.Getenv("STORAGE_REGION"); v != "" {
+		cfg.Storage.Region = v
+	}
+	if v := os.Getenv("STORAGE_BUCKET"); v != "" {
+		cfg.Storage.Bucket = v
+	}
+	if v := os.Getenv("STORAGE_USE_SSL"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("invalid STORAGE_USE_SSL %q: %w", v, err)
+		}
+		cfg.Storage.UseSSL = b
+	}
+	if v := os.Getenv("STORAGE_PUBLIC_BASE_URL"); v != "" {
+		cfg.Storage.PublicBaseURL = v
+	}
+	cfg.Storage.AccessKeyID = os.Getenv("STORAGE_ACCESS_KEY_ID")
+	cfg.Storage.SecretAccessKey = os.Getenv("STORAGE_SECRET_ACCESS_KEY")
 	return nil
 }
 
@@ -176,7 +218,18 @@ func (c Config) Validate() error {
 	if c.Auth.CookieName == "" {
 		return fmt.Errorf("auth.cookie_name is required")
 	}
+	if c.Storage.Enabled() {
+		if c.Storage.PublicBaseURL == "" {
+			return fmt.Errorf("storage.public_base_url is required when storage is enabled")
+		}
+		if c.Storage.PresignTTL <= 0 || c.Storage.PresignTTL > time.Hour {
+			return fmt.Errorf("storage.presign_ttl must be between 0 and 1h")
+		}
+	}
 	if c.Env == "prod" {
+		if c.Storage.EnsureBucket {
+			return fmt.Errorf("storage.ensure_bucket must be false in prod")
+		}
 		if c.Database.URL == "" {
 			return fmt.Errorf("DATABASE_URL is required in prod")
 		}

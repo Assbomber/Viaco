@@ -23,3 +23,16 @@ telemetry:
   service_name: "viaco-api"
   otlp_endpoint: "otel-collector:4318"
   insecure: false
+
+# Object storage for user uploads: S3 or Cloudflare R2. Set STORAGE_ENDPOINT,
+# STORAGE_BUCKET, STORAGE_PUBLIC_BASE_URL (CDN) and the credentials in the environment.
+# The bucket, its public-read policy on trip-covers/ and CORS are provisioned
+# with the infrastructure, not by the API.
+storage:
+  endpoint: "axvgznfeoypk.compat.objectstorage.ap-hyderabad-1.oraclecloud.com:443"
+  region: "ap-hyderabad-1"
+  bucket: "viaco-bucket"
+  use_ssl: true
+  public_base_url: "https://axvgznfeoypk.objectstorage.ap-hyderabad-1.oci.customer-oci.com/n/axvgznfeoypk/b/viaco-bucket/o"
+  presign_ttl: 10m
+  ensure_bucket: false
