@@ -18,12 +18,12 @@ function TickerItem({ event }: { event: ActivityEvent }) {
   return (
     <li className="flex shrink-0 items-center gap-2.5 px-6 text-sm">
       <span className={`h-1.5 w-1.5 rounded-full ${copy.dot}`} />
-      <span className="font-semibold text-white">{event.actor}</span>
-      <span className="text-slate-400">{copy.verb}</span>
-      <span className="font-medium text-slate-200">
-        {event.from} <span className="text-emerald-400">→</span> {event.to}
+      <span className="font-semibold text-fg">{event.actor}</span>
+      <span className="text-fg-muted">{copy.verb}</span>
+      <span className="font-medium text-fg-soft">
+        {event.from} <span className="text-accent">→</span> {event.to}
       </span>
-      <span className="font-mono-num text-xs text-slate-500">{timeAgo(event.minutesAgo)}</span>
+      <span className="font-mono-num text-xs text-fg-subtle">{timeAgo(event.minutesAgo)}</span>
     </li>
   );
 }
@@ -36,9 +36,9 @@ export function ActivityTicker({ events }: { events: ActivityEvent[] }) {
   if (events.length === 0) return null;
 
   return (
-    <section aria-label="Recent activity" className="group relative overflow-hidden border-b border-white/[0.06] bg-obsidian-950 py-4">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-obsidian-950 to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-obsidian-950 to-transparent" />
+    <section aria-label="Recent activity" className="group relative overflow-hidden border-b border-tint/[0.06] bg-sunken py-4">
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-sunken to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-sunken to-transparent" />
       <div
         className="flex w-max animate-marquee group-hover:[animation-play-state:paused]"
         style={{ ["--marquee-duration" as string]: `${events.length * 6}s` }}

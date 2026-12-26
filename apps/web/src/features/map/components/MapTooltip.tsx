@@ -1,15 +1,10 @@
 "use client";
 
 import { GlassPanel } from "@/components/ui/GlassPanel";
-import { PALETTE } from "../lib/palettes";
+import { useMapTheme } from "../hooks/useMapTheme";
+import { tierHex } from "../lib/palettes";
 import { formatShortDate } from "@/lib/format";
-import type { HoverInfo, VolumeTier } from "../types";
-
-const TIER_COLOR: Record<VolumeTier, string> = {
-  heavy: PALETTE.hexHeavy,
-  medium: PALETTE.hexMedium,
-  light: PALETTE.hexLight,
-};
+import type { HoverInfo } from "../types";
 
 const TOOLTIP_W = 272;
 const TOOLTIP_H = 112;
@@ -26,6 +21,7 @@ interface MapTooltipProps {
  * container (deck.gl hover coordinates are container-relative).
  */
 export function MapTooltip({ hoverInfo, width, height }: MapTooltipProps) {
+  const { routes: palette } = useMapTheme();
   if (!hoverInfo) return null;
 
   // Flip to the other side of the cursor near the right/bottom edges.
@@ -38,49 +34,49 @@ export function MapTooltip({ hoverInfo, width, height }: MapTooltipProps) {
       className="pointer-events-none absolute z-40"
       role="tooltip"
     >
-      <GlassPanel className="rounded-xl border-[#34D399]/30 px-3.5 py-2.5">
+      <GlassPanel className="rounded-xl border-emerald-400/30 px-3.5 py-2.5">
         {hoverInfo.kind === "route" ? (
           <>
             <div className="flex items-center justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-white">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TIER_COLOR[hoverInfo.route.tier] }} />
+              <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-fg">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tierHex(hoverInfo.route.tier, palette) }} />
                 <span className="truncate">
                   {hoverInfo.route.fromName} &rarr; {hoverInfo.route.toName}
                 </span>
               </span>
-              <span className="font-mono-num shrink-0 text-[11px] font-semibold text-emerald-300">
+              <span className="font-mono-num shrink-0 text-[11px] font-semibold text-accent-soft">
                 {hoverInfo.route.travelers} {hoverInfo.route.travelers === 1 ? "traveler" : "travelers"}
               </span>
             </div>
-            <div className="mt-1 truncate text-[11px] text-slate-400">
-              <span className="font-mono-num text-white">{hoverInfo.route.trips}</span>{" "}
+            <div className="mt-1 truncate text-[11px] text-fg-muted">
+              <span className="font-mono-num text-fg">{hoverInfo.route.trips}</span>{" "}
               {hoverInfo.route.trips === 1 ? "trip" : "trips"} ·{" "}
-              <span className="font-mono-num text-white">{hoverInfo.route.seatsAvailable}</span>{" "}
+              <span className="font-mono-num text-fg">{hoverInfo.route.seatsAvailable}</span>{" "}
               {hoverInfo.route.seatsAvailable === 1 ? "seat" : "seats"} open
             </div>
-            <div className="mt-1.5 flex items-center justify-between gap-3 border-t border-[#1E293B]/80 pt-1.5 text-[11px] text-slate-400">
+            <div className="mt-1.5 flex items-center justify-between gap-3 border-t border-line/80 pt-1.5 text-[11px] text-fg-muted">
               <span>
                 Next departure{" "}
-                <span className="font-mono-num text-white">{formatShortDate(hoverInfo.route.nextDeparture)}</span>
+                <span className="font-mono-num text-fg">{formatShortDate(hoverInfo.route.nextDeparture)}</span>
               </span>
               <span>
-                <span className="font-mono-num text-white">{hoverInfo.route.distKm.toLocaleString()}</span> km
+                <span className="font-mono-num text-fg">{hoverInfo.route.distKm.toLocaleString()}</span> km
               </span>
             </div>
           </>
         ) : (
           <>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-white">{hoverInfo.hub.name}</span>
-              <span className="text-[11px] text-slate-400">{hoverInfo.hub.region}</span>
+              <span className="text-xs font-semibold text-fg">{hoverInfo.hub.name}</span>
+              <span className="text-[11px] text-fg-muted">{hoverInfo.hub.region}</span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-400">
-              <span className="font-mono-num font-semibold text-emerald-300">
+            <div className="mt-1 text-[11px] text-fg-muted">
+              <span className="font-mono-num font-semibold text-accent-soft">
                 {hoverInfo.hub.throughput.toLocaleString()}
               </span>{" "}
               travelers passing through
             </div>
-            <div className="mt-1.5 border-t border-[#1E293B]/80 pt-1.5 text-[10px] font-medium text-emerald-400">
+            <div className="mt-1.5 border-t border-line/80 pt-1.5 text-[10px] font-medium text-accent">
               Click to zoom in
             </div>
           </>

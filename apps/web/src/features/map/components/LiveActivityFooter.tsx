@@ -31,22 +31,22 @@ export function LiveActivityFooter() {
     >
       <GlassPanel className="flex items-center gap-3 rounded-2xl px-3.5 py-2">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
+          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
           <div className="leading-tight">
-            <div className="font-mono-num text-[11px] font-semibold text-[#F8FAFC]">
+            <div className="font-mono-num text-[11px] font-semibold text-fg">
               LIVE{" "}
-              <span className="text-[#34D399]">
+              <span className="text-accent">
                 {routes.length} active corridors
               </span>
             </div>
-            <div className="font-mono-num text-[10px] text-[#94A3B8]">
+            <div className="font-mono-num text-[10px] text-fg-muted">
               {totalTravelers.toLocaleString()} travelers on the move &middot; next{" "}
               {dateWindowDays} days
             </div>
           </div>
         </div>
 
-        <div className="h-5 w-px bg-[#1E293B]" />
+        <div className="h-5 w-px bg-line" />
 
         <SegmentedControl
           options={WINDOW_OPTIONS}

@@ -23,10 +23,10 @@ export function RouteCorridorsFeed() {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Active routes
         </span>
-        <span className="font-mono-num text-[10px] text-[#34D399]">
+        <span className="font-mono-num text-[10px] text-accent">
           {visibleRoutes.length} routes · {travelerCount.toLocaleString()} people
         </span>
       </div>
@@ -35,20 +35,20 @@ export function RouteCorridorsFeed() {
         {visibleRoutes.map((route) => {
           const pillStyle =
             route.tier === "heavy"
-              ? "border-[#F59E0B]/35 bg-[#F59E0B]/15 text-[#F59E0B]"
+              ? "border-amber-500/35 bg-amber-500/15 text-amber-500"
               : route.tier === "medium"
-                ? "border-[#10B981]/35 bg-[#10B981]/15 text-[#34D399]"
-                : "border-[#2DD4BF]/35 bg-[#2DD4BF]/15 text-[#2DD4BF]";
+                ? "border-emerald-500/35 bg-emerald-500/15 text-accent"
+                : "border-teal-400/35 bg-teal-400/15 text-teal-400";
 
           return (
             <button
               key={route.id}
               type="button"
               onClick={() => flyToRoute(route)}
-              className="feed-item-enter w-full rounded-xl border border-[#1E293B]/80 bg-[#070B14]/70 px-3 py-2 text-left transition-all hover:border-[#34D399]/45 hover:bg-[#182235]/85 cursor-pointer"
+              className="feed-item-enter w-full rounded-xl border border-line/80 bg-canvas/70 px-3 py-2 text-left transition-all hover:border-emerald-400/45 hover:bg-elevated/85 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-[11px] font-semibold text-[#F8FAFC]">
+                <span className="truncate text-[11px] font-semibold text-fg">
                   {route.fromName} &rarr; {route.toName}
                 </span>
                 <span
@@ -57,11 +57,11 @@ export function RouteCorridorsFeed() {
                   {route.travelers} {route.travelers === 1 ? "traveler" : "travelers"}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#94A3B8]">
+              <div className="mt-0.5 flex items-center justify-between text-[10px] text-fg-muted">
                 <span className="truncate pr-2">
                   {route.trips} {route.trips === 1 ? "trip" : "trips"} · next {formatShortDate(route.nextDeparture)}
                 </span>
-                <span className="font-mono-num shrink-0 text-[#94A3B8]/80">
+                <span className="font-mono-num shrink-0 text-fg-muted/80">
                   {route.distKm.toLocaleString()} km
                 </span>
               </div>

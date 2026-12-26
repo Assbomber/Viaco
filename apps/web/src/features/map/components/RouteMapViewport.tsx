@@ -12,12 +12,13 @@ import {
   hidePlaceNames,
   provideMissingIcons,
   hidesLabelsInCode,
-  MAP_BACKDROP,
+  recordPlaceFilters,
+  repaintIcons,
   setStyleLabelsVisible,
   visibleLabelLayerIds,
 } from "../lib/basemaps";
 import { buildDeckLayers, type DotRenderPoint } from "../lib/deckLayers";
-import { addHubLabels, routesBeforeLayerId, setHubLabels } from "../lib/hubLabels";
+import { addHubLabels, routesBeforeLayerId, setHubLabelColors, setHubLabels } from "../lib/hubLabels";
 import {
   buildBundledCurve,
   lerpRgb,
@@ -25,7 +26,10 @@ import {
   MIN_WORLD_ZOOM,
   samplePointOnPath,
 } from "../lib/geospatial";
-import { getTierColors, PALETTE } from "../lib/palettes";
+import { useMapTheme } from "../hooks/useMapTheme";
+import { MAP_THEMES } from "../lib/mapThemes";
+import { getTierColors } from "../lib/palettes";
+import { currentTheme, onThemeChange } from "@/lib/theme/themeStore";
 import { MAP_VIEWS } from "../lib/views";
 import type { ArrivalRipple, MovingDot, StrandPath } from "../types";
 
@@ -81,6 +85,7 @@ export function RouteMapViewport({
   /** Set once the visitor moves the map; from then on the camera is theirs. */
   const userMovedRef = useRef(false);
 
+  const mapTheme = useMapTheme();
   const routes = useMapStore((s) => s.routes);
   const tierFilter = useMapStore((s) => s.tierFilter);
   const cameraTarget = useMapStore((s) => s.cameraTarget);
@@ -196,7 +201,9 @@ export function RouteMapViewport({
       variant === "full" && phone ? "bottom-left" : "bottom-right"
     );
     map.touchZoomRotate.disableRotation();
-    provideMissingIcons(map);
+    // Theme colours, read by the frame loop; a theme change repaints the style in place.
+    let theme = MAP_THEMES[currentTheme()];
+    provideMissingIcons(map, () => theme.basemap);
     if (paddingRef.current) map.setPadding({ top: 0, right: 0, bottom: 0, left: 0, ...paddingRef.current });
     mapRef.current = map;
 
@@ -239,16 +246,26 @@ export function RouteMapViewport({
 
     map.on("style.load", () => {
       styleReady = true;
-      applyBasemapTheme(map);
+      applyBasemapTheme(map, theme.basemap);
+      recordPlaceFilters(map);
       applyLabelZoomLadder(map);
       labelLayerIds = visibleLabelLayerIds(map);
       if (hidesLabelsInCode(appliedBasemap)) setStyleLabelsVisible(map, false, labelLayerIds);
-      addHubLabels(map);
+      addHubLabels(map, theme.hubLabel);
       routesBeforeId = routesBeforeLayerId(map);
       syncPlaceNames();
     });
     const unsubscribePlaceNames = useMapStore.subscribe((state, prev) => {
       if (state.hubs !== prev.hubs || state.showLabels !== prev.showLabels) syncPlaceNames();
+    });
+
+    const unsubscribeTheme = onThemeChange((name) => {
+      if (MAP_THEMES[name] === theme) return;
+      theme = MAP_THEMES[name];
+      if (!styleReady) return; // style.load paints the new theme
+      applyBasemapTheme(map, theme.basemap);
+      repaintIcons(map, theme.basemap);
+      setHubLabelColors(map, theme.hubLabel);
     });
 
     // Basemap switches go through the store; keep track to avoid reloading.
@@ -305,7 +322,7 @@ export function RouteMapViewport({
       // With reduced motion nothing animates, so redraw only when an input
       // changes: in interleaved mode every setProps repaints the whole map.
       if (reduceMotion) {
-        const inputs = [store.hoveredRouteId, store.hoveredStrandId, strandPathsRef.current, store.hubs, routesBeforeId];
+        const inputs = [store.hoveredRouteId, store.hoveredStrandId, strandPathsRef.current, store.hubs, routesBeforeId, theme];
         if (lastStillInputs?.every((value, i) => value === inputs[i])) {
           rafId = running ? requestAnimationFrame(tick) : 0;
           return;
@@ -326,7 +343,7 @@ export function RouteMapViewport({
             }
           }
         }
-        const [cA, cB] = getTierColors(dot.tier, PALETTE);
+        const [cA, cB] = getTierColors(dot.tier, theme.routes);
         dotPositions.push({
           position: samplePointOnPath(dot.path, dot.t),
           color: lerpRgb(cA, cB, dot.bundleFrac),
@@ -343,7 +360,9 @@ export function RouteMapViewport({
 
       overlay.setProps({
         layers: buildDeckLayers({
-          palette: PALETTE,
+          palette: theme.routes,
+          hoverColor: theme.hover,
+          hubFill: theme.hubFill,
           beforeId: routesBeforeId,
           hoveredRouteId: store.hoveredRouteId,
           hoveredStrandId: store.hoveredStrandId,
@@ -393,6 +412,7 @@ export function RouteMapViewport({
       intersection.disconnect();
       document.removeEventListener("visibilitychange", syncLoop);
       unsubscribe();
+      unsubscribeTheme();
       unsubscribePlaceNames();
       unsubscribeFit();
       fitRoutesRef.current = null;
@@ -437,7 +457,7 @@ export function RouteMapViewport({
   // lives on a wrapper and the map container simply fills it. `isolate` keeps
   // the map's stacking context beneath sibling overlays (e.g. hero shading).
   return (
-    <div className={`${className} isolate`} style={{ backgroundColor: MAP_BACKDROP }}>
+    <div className={`${className} isolate`} style={{ backgroundColor: mapTheme.basemap.water }}>
       <div ref={containerRef} className="h-full w-full" />
     </div>
   );

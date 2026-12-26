@@ -25,7 +25,7 @@ checked in December 2026; recheck the provider's own docs before going live.
 - **Keys, not URLs, are stored.** A trip row holds `cover_image_key` (`trip-covers/<user id>/<uuid>.webp`). Responses build `cover_image_url` from `STORAGE_PUBLIC_BASE_URL`, so moving to another host or adding a CDN needs no data migration.
 - **Ownership:** the key contains the uploader's user id; `POST /v1/trips` rejects a key that isn't the caller's, isn't uploaded, or is the wrong type or too large.
 - **Privacy:** the web app resizes photos (max 1600 px) and re-encodes them to WebP (JPEG where the browser can't encode WebP). Re-encoding drops EXIF metadata, including GPS location.
-- **Limits:** JPEG, PNG or WebP, at most 5 MiB (`upload.rules` in Go). Presigned URLs live 10 minutes (`storage.presign_ttl`).
+- **Limits:** JPEG, PNG or WebP, at most 1 MiB (the web app compresses photos to fit) (`upload.rules` in Go). Presigned URLs live 10 minutes (`storage.presign_ttl`).
 
 ## Code map
 

@@ -79,10 +79,10 @@ export function DestinationsEditor({
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p id={`${idPrefix}-dest-title`} className="text-sm font-semibold text-white">
-            Destinations <span className="font-normal text-slate-400">(in travel order)</span>
+          <p id={`${idPrefix}-dest-title`} className="text-sm font-semibold text-fg">
+            Destinations <span className="font-normal text-fg-muted">(in travel order)</span>
           </p>
-          <p id={`${idPrefix}-dest-help`} className="mt-0.5 text-sm text-slate-400">
+          <p id={`${idPrefix}-dest-help`} className="mt-0.5 text-sm text-fg-muted">
             Add each stop with its tentative arrival and departure dates; the final destination only needs an
             arrival. Going to one place? Just keep one. Visiting more? Add up to {max} stops.
           </p>
@@ -90,8 +90,8 @@ export function DestinationsEditor({
         <span
           className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
             full
-              ? "border-amber-400/30 bg-amber-500/15 text-amber-300"
-              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+              ? "border-amber-400/30 bg-amber-500/15 text-warning"
+              : "border-emerald-500/30 bg-emerald-500/15 text-accent-soft"
           }`}
           aria-label={`${rows.length} of ${max} destinations`}
         >
@@ -123,14 +123,14 @@ export function DestinationsEditor({
           return (
             <li key={row.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
               <span
-                className="mt-7 flex h-7 w-7 items-center justify-center rounded-full border border-violet-400/30 bg-violet-500/20 text-xs font-bold text-violet-200"
+                className="mt-7 flex h-7 w-7 items-center justify-center rounded-full border border-violet-500/30 bg-violet-500/20 text-xs font-bold text-highlight"
                 aria-hidden
               >
                 {index + 1}
               </span>
 
               <div>
-                <label htmlFor={cityId} className="mb-1 block text-xs font-medium text-slate-500">
+                <label htmlFor={cityId} className="mb-1 block text-xs font-medium text-fg-subtle">
                   {isFinal ? "Final destination" : "Destination"}
                 </label>
                 <CityPicker
@@ -152,7 +152,7 @@ export function DestinationsEditor({
                 disabled={rows.length <= 1}
                 aria-label={`Remove destination ${index + 1}`}
                 title="Remove destination"
-                className="mt-5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                className="mt-5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-tint/[0.06] hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -163,7 +163,7 @@ export function DestinationsEditor({
                   screens, so a full date always fits); wider screens align them under the city. */}
               <div className="col-span-3 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:col-span-1 sm:col-start-2">
                 <div>
-                  <label htmlFor={arriveId} className="mb-1 block text-xs font-medium text-slate-500">
+                  <label htmlFor={arriveId} className="mb-1 block text-xs font-medium text-fg-subtle">
                     Tentative Arrival
                   </label>
                   <input
@@ -173,17 +173,17 @@ export function DestinationsEditor({
                     min={arriveMin}
                     max={maxStopDate || undefined}
                     onChange={(e) => onArrivalChange(row.id, e.target.value)}
-                    className={`${inputClass} px-3 py-2.5 text-base sm:text-sm [color-scheme:dark]`}
+                    className={`${inputClass} px-3 py-2.5 text-base sm:text-sm`}
                     aria-invalid={errors[arriveKey] ? true : undefined}
                     aria-describedby={errors[arriveKey] ? `${arriveId}-error` : undefined}
                   />
                   <FieldError id={`${arriveId}-error`} message={errors[arriveKey]} />
                 </div>
                 {isFinal ? (
-                  <p className="self-start text-sm text-slate-500 min-[420px]:mt-6 min-[420px]:py-2.5">Trip ends here: no departure.</p>
+                  <p className="self-start text-sm text-fg-subtle min-[420px]:mt-6 min-[420px]:py-2.5">Trip ends here: no departure.</p>
                 ) : (
                   <div>
-                    <label htmlFor={leaveId} className="mb-1 block text-xs font-medium text-slate-500">
+                    <label htmlFor={leaveId} className="mb-1 block text-xs font-medium text-fg-subtle">
                       Tentative Departure
                     </label>
                     <input
@@ -193,7 +193,7 @@ export function DestinationsEditor({
                       min={row.arrival || arriveMin}
                       max={maxStopDate || undefined}
                       onChange={(e) => onDepartureChange(row.id, e.target.value)}
-                      className={`${inputClass} px-3 py-2.5 text-base sm:text-sm [color-scheme:dark]`}
+                      className={`${inputClass} px-3 py-2.5 text-base sm:text-sm`}
                       aria-invalid={errors[leaveKey] ? true : undefined}
                       aria-describedby={errors[leaveKey] ? `${leaveId}-error` : undefined}
                     />
@@ -207,7 +207,7 @@ export function DestinationsEditor({
       </ol>
 
       {preview.length > 1 ? (
-        <p className="mt-3 truncate text-sm text-slate-400" title={preview.join(" → ")}>
+        <p className="mt-3 truncate text-sm text-fg-muted" title={preview.join(" → ")}>
           {preview.join(" → ")}
         </p>
       ) : null}
@@ -218,7 +218,7 @@ export function DestinationsEditor({
         type="button"
         onClick={onAdd}
         disabled={full}
-        className="mt-4 w-full cursor-pointer rounded-xl border border-dashed border-emerald-500/40 py-3 text-sm font-semibold text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+        className="mt-4 w-full cursor-pointer rounded-xl border border-dashed border-emerald-500/40 py-3 text-sm font-semibold text-accent-soft transition-colors hover:border-emerald-400 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {full ? `Maximum ${max} destinations reached` : "+ Add destination"}
       </button>

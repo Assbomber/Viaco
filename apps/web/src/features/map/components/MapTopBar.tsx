@@ -46,7 +46,7 @@ export function MapTopBar() {
           aria-expanded={drawerOpen}
           aria-label="Toggle routes panel"
           title="Routes & filters"
-          className="rounded-xl border border-[#1E293B] bg-[#0E1525]/90 p-1.5 text-[#F8FAFC] transition-all hover:border-[#34D399]/45 hover:text-[#34D399] cursor-pointer"
+          className="rounded-xl border border-line bg-raised/90 p-1.5 text-fg transition-all hover:border-emerald-400/45 hover:text-accent cursor-pointer"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
@@ -67,10 +67,10 @@ export function MapTopBar() {
             onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
             placeholder="Search a city or region..."
             aria-label="Search cities or regions"
-            className="w-44 rounded-xl border border-[#1E293B] bg-[#070B14]/85 px-3 py-1 text-[11px] text-[#F8FAFC] placeholder-[#94A3B8] outline-none transition-colors focus:border-[#34D399]/55"
+            className="w-44 rounded-xl border border-line bg-canvas/85 px-3 py-1 text-[11px] text-fg placeholder-fg-muted outline-none transition-colors focus:border-emerald-400/55"
           />
           {searchFocused && matchingHubs.length > 0 ? (
-            <div className="glass-panel absolute top-full left-0 mt-1.5 w-56 overflow-hidden rounded-xl border border-[#1E293B] py-1">
+            <div className="glass-panel absolute top-full left-0 mt-1.5 w-56 overflow-hidden rounded-xl border border-line py-1">
               {matchingHubs.map((hub) => (
                 <button
                   key={hub.id}
@@ -81,10 +81,10 @@ export function MapTopBar() {
                     setSearchQuery(hub.name);
                     setSearchFocused(false);
                   }}
-                  className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#F8FAFC] transition-colors hover:bg-[#34D399]/10 cursor-pointer"
+                  className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-fg transition-colors hover:bg-emerald-400/10 cursor-pointer"
                 >
                   <span className="font-medium">{hub.name}</span>
-                  <span className="font-mono-num text-[10px] text-[#94A3B8]">
+                  <span className="font-mono-num text-[10px] text-fg-muted">
                     {hub.region}
                   </span>
                 </button>
@@ -93,16 +93,16 @@ export function MapTopBar() {
           ) : null}
         </div>
 
-        <div className="hidden h-4 w-px bg-[#1E293B] sm:block" />
+        <div className="hidden h-4 w-px bg-line sm:block" />
 
         <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={setView} />
 
-        <div className="hidden items-center gap-1.5 rounded-full border border-[#34D399]/30 bg-[#34D399]/10 px-2.5 py-1 md:flex">
+        <div className="hidden items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 md:flex">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#34D399] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#34D399]" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
           </span>
-          <span className="font-mono-num text-[10px] font-semibold tracking-wider text-[#34D399]">
+          <span className="font-mono-num text-[10px] font-semibold tracking-wider text-accent">
             LIVE
           </span>
         </div>

@@ -30,14 +30,14 @@ export function MapControlsCapsule({ onZoomIn, onZoomOut }: MapControlsCapsulePr
         onClick={onZoomIn}
         aria-label="Zoom In"
         title="Zoom In"
-        className="flex h-8 w-9 items-center justify-center rounded-xl text-base font-medium text-[#F8FAFC] transition-colors hover:bg-[#182235] hover:text-[#34D399] cursor-pointer"
+        className="flex h-8 w-9 items-center justify-center rounded-xl text-base font-medium text-fg transition-colors hover:bg-elevated hover:text-accent cursor-pointer"
       >
         +
       </button>
 
       <div
         title="Zoom Multiplier"
-        className="py-0.5 font-mono-num text-[10px] font-semibold tracking-tight text-[#34D399]"
+        className="py-0.5 font-mono-num text-[10px] font-semibold tracking-tight text-accent"
       >
         {formattedZoom}
       </div>
@@ -47,19 +47,19 @@ export function MapControlsCapsule({ onZoomIn, onZoomOut }: MapControlsCapsulePr
         onClick={onZoomOut}
         aria-label="Zoom Out"
         title="Zoom Out"
-        className="flex h-8 w-9 items-center justify-center rounded-xl text-base font-medium text-[#F8FAFC] transition-colors hover:bg-[#182235] hover:text-[#34D399] cursor-pointer"
+        className="flex h-8 w-9 items-center justify-center rounded-xl text-base font-medium text-fg transition-colors hover:bg-elevated hover:text-accent cursor-pointer"
       >
         &minus;
       </button>
 
-      <div className="my-0.5 h-px w-6 bg-[#1E293B]" />
+      <div className="my-0.5 h-px w-6 bg-line" />
 
       <button
         type="button"
         onClick={resetCamera}
         aria-label="Reset view"
         title="Reset view"
-        className="flex h-9 w-9 items-center justify-center rounded-xl text-[#94A3B8] transition-colors hover:bg-[#182235] hover:text-[#34D399] cursor-pointer"
+        className="flex h-9 w-9 items-center justify-center rounded-xl text-fg-muted transition-colors hover:bg-elevated hover:text-accent cursor-pointer"
       >
         <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
           <path

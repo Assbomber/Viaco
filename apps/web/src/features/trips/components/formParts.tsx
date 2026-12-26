@@ -2,16 +2,17 @@ import type { ReactNode } from "react";
 
 /** Shared building blocks of the Host a Route form. */
 
+// Colours, borders and focus come from .field and .panel (globals.css), so every
+// form shares them and a field inside a panel takes the inset colour by itself.
 // 16px text on phones: iOS Safari zooms the page into any field smaller than that.
-export const inputClass =
-  "w-full rounded-xl border border-white/[0.08] bg-obsidian-900 px-4 py-3 text-base text-slate-50 sm:text-[15px] placeholder-slate-500 outline-none transition-colors focus:border-emerald-400/60 aria-[invalid=true]:border-rose-400/60 disabled:opacity-60";
+export const inputClass = "field w-full rounded-xl px-4 py-3 text-base sm:text-[15px]";
 
-export const panelClass = "rounded-2xl border border-white/[0.07] bg-obsidian-900/50 p-5";
+export const panelClass = "panel p-4 sm:p-5";
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-1.5 text-xs text-rose-300">
+    <p id={id} className="mt-1.5 text-xs text-danger">
       {message}
     </p>
   );
@@ -30,7 +31,7 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-slate-300">
+      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-fg-secondary">
         {label}
       </label>
       {children}
@@ -42,7 +43,7 @@ export function Field({
 export function SelectChevron() {
   return (
     <svg
-      className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-slate-300"
+      className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-fg-secondary"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

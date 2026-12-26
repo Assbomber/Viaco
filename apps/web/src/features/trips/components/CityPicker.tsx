@@ -172,7 +172,7 @@ export function CityPicker({
       />
 
       {expanded ? (
-        <div className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-xl border border-white/[0.1] bg-obsidian-900 shadow-xl shadow-black/40">
+        <div className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-xl border border-tint/[0.1] bg-canvas shadow-xl shadow-black/40">
           <ul id={listId} role="listbox" aria-label="Matching cities" className="max-h-72 overflow-y-auto py-1">
             {cities.map((city, i) => {
               const reason = unavailable?.get(city.id);
@@ -195,8 +195,8 @@ export function CityPicker({
                       : `cursor-pointer ${i === active ? "bg-emerald-500/15" : ""}`
                   }`}
                 >
-                  <span className="font-medium text-slate-50">{city.name}</span>
-                  <span className="text-slate-400">
+                  <span className="font-medium text-fg">{city.name}</span>
+                  <span className="text-fg-muted">
                     {" · "}
                     {cityPlace(city)}
                     {reason ? ` (${reason})` : ""}
@@ -206,15 +206,15 @@ export function CityPicker({
             })}
           </ul>
           {results.status === "loading" && cities.length === 0 ? (
-            <p className="px-4 py-2 text-sm text-slate-400">Searching…</p>
+            <p className="px-4 py-2 text-sm text-fg-muted">Searching…</p>
           ) : results.status === "error" ? (
-            <p role="alert" className="px-4 py-2 text-sm text-rose-300">
+            <p role="alert" className="px-4 py-2 text-sm text-danger">
               Couldn&apos;t search cities. Keep typing to try again.
             </p>
           ) : results.status === "done" && cities.length === 0 ? (
-            <p className="px-4 py-2 text-sm text-slate-400">No city matches &ldquo;{query}&rdquo;.</p>
+            <p className="px-4 py-2 text-sm text-fg-muted">No city matches &ldquo;{query}&rdquo;.</p>
           ) : null}
-          <p className="border-t border-white/[0.06] px-4 py-1.5 text-[11px] text-slate-500">
+          <p className="border-t border-tint/[0.06] px-4 py-1.5 text-[11px] text-fg-subtle">
             City data ©{" "}
             <a
               href="https://www.geonames.org/"

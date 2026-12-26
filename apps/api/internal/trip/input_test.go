@@ -47,6 +47,21 @@ func TestValidateAcceptsValidInput(t *testing.T) {
 	}
 }
 
+func TestValidateAcceptsNoItinerary(t *testing.T) {
+	today, _ := ParseDate("2027-01-10")
+	for name, items := range map[string][]ItineraryItemInput{
+		"omitted":    nil,
+		"blank rows": {{Title: " ", Description: ""}},
+	} {
+		in := validInput(today)
+		in.Itinerary = items
+		in.Normalize()
+		if errs := in.Validate(today); errs != nil {
+			t.Errorf("%s: the itinerary is optional, got %v", name, errs)
+		}
+	}
+}
+
 func TestValidateRejectsInvalidFields(t *testing.T) {
 	today, _ := ParseDate("2027-01-10")
 	cases := map[string]func(*CreateTripInput){
@@ -76,8 +91,13 @@ func TestValidateRejectsInvalidFields(t *testing.T) {
 		"cost_per_seat_minor": func(in *CreateTripInput) { in.CostPerSeatMinor = 99 }, // under ₹1
 		"summary":             func(in *CreateTripInput) { in.Summary = "" },
 		"cover_image_key":     func(in *CreateTripInput) { k := strings.Repeat("a", MaxCoverImageKeyLen+1); in.CoverImageKey = &k },
-		"itinerary":           func(in *CreateTripInput) { in.Itinerary = nil },
-		"itinerary[0].title":  func(in *CreateTripInput) { in.Itinerary[0].Title = "" },
+		"itinerary": func(in *CreateTripInput) {
+			in.Itinerary = make([]ItineraryItemInput, MaxItineraryItems+1)
+			for i := range in.Itinerary {
+				in.Itinerary[i].Title = "Day"
+			}
+		},
+		"itinerary[0].title": func(in *CreateTripInput) { in.Itinerary[0].Title = "" },
 		"itinerary[0].description": func(in *CreateTripInput) {
 			in.Itinerary[0].Description = strings.Repeat("a", MaxItineraryDesc+1)
 		},

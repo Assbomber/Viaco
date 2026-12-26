@@ -1,40 +1,155 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
- * Viaco design tokens — "obsidian + emerald" theme.
- * Raw values live in :root so non-Tailwind code (canvas, ECharts,
- * deck.gl) can read them; @theme exposes them as Tailwind utilities
- * (bg-obsidian-900, text-brand, font-display, …).
+ * Viaco design tokens.
+ *
+ * Components use only the semantic names below (bg-canvas, text-fg,
+ * border-tint/[0.08], text-accent, ...), never raw colours, so a theme is
+ * just a set of values for them. Each theme is one block keyed by
+ * [data-theme]; the first block is also the fallback.
+ *
+ * To add a theme: copy a block, change its values, and register it in
+ * src/lib/theme/themes.ts (which also gives the map and charts their
+ * colours, as canvas code can't read Tailwind classes).
+ *
+ * Surfaces, from deepest to highest:
+ *   sunken   wells and the hero behind the map
+ *   canvas   the page, and fields placed on raised surfaces
+ *   surface  sections and cards on the page
+ *   raised   dialogs, menus, fields inside panels
+ *   elevated chips and hovered rows on raised surfaces
+ * Text: fg > fg-soft > fg-secondary > fg-muted > fg-subtle.
+ * tint: the colour of hairlines and hover washes, always used with an
+ *   opacity (border-tint/[0.08], bg-tint/[0.04]): white on dark, ink on light.
+ * line: solid divider colour.
+ * Status text: accent (brand), accent-soft, warning, danger, info, highlight.
+ * headline-from/to: the gradient on hero headline words.
+ * field*, focus-ring, danger-*: form fields (see .field below).
+ * panel*: grouped sections of a form (.panel). dialog-glow: modal headers.
  * ------------------------------------------------------------------ */
-:root {
-  --obsidian-950: #04070e;
-  --obsidian-900: #070b14;
-  --obsidian-850: #0a101d;
-  --obsidian-800: #0e1525;
-  --obsidian-700: #182235;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  --viaco-text: #f8fafc;
-  --viaco-muted: #94a3b8;
-  --viaco-line: #1e293b;
-  --viaco-brand: #10b981; /* emerald-500 */
-  --viaco-brand-soft: #34d399; /* emerald-400 */
-  --viaco-overlap: #f59e0b; /* amber-500 */
-  --viaco-destination: #8b5cf6; /* violet-500 */
+  --sunken: #04070e;
+  --canvas: #070b14;
+  --surface: #0a101d;
+  --raised: #0e1525;
+  --elevated: #182235;
 
-  --glass-bg: rgba(10, 16, 29, 0.86);
+  --fg: #f8fafc;
+  --fg-soft: #e2e8f0;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #94a3b8;
+  --fg-subtle: #7c8aa0;
+  --tint: #ffffff;
+  --line: #1e293b;
+  --grid-line: rgba(30, 41, 59, 0.28);
+
+  --brand: #10b981;
+  --accent: #34d399;
+  --accent-soft: #6ee7b7;
+  --warning: #fbbf24;
+  --danger: #fda4af;
+  --info: #67e8f9;
+  --highlight: #c4b5fd;
+  --headline-from: #6ee7b7;
+  --headline-to: #10b981;
+
+  --field: #0a0f1c;
+  --field-inset: #111a2e;
+  --field-border: rgba(255, 255, 255, 0.09);
+  --field-border-hover: rgba(255, 255, 255, 0.18);
+  --focus-ring: rgba(16, 185, 129, 0.22);
+  --danger-border: rgba(251, 113, 133, 0.6);
+  --danger-ring: rgba(244, 63, 94, 0.2);
+  --panel: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.008)), #0a0f1c;
+  --panel-border: rgba(255, 255, 255, 0.07);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --dialog-glow: rgba(16, 185, 129, 0.16);
+
+  --glass-bg: rgba(10, 16, 29, 0.92);
   --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --card-shadow: 0 18px 40px -15px rgba(0, 0, 0, 0.7);
+  --scrollbar: #1e293b;
+  --scrollbar-hover: #334155;
+  --selection: rgba(16, 185, 129, 0.3);
+  --selection-fg: #a7f3d0;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --sunken: #eef1f5;
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --elevated: #eef2f6;
+
+  --fg: #0b1220;
+  --fg-soft: #1e293b;
+  --fg-secondary: #334155;
+  --fg-muted: #475569;
+  --fg-subtle: #5b6b80;
+  --tint: #0f172a;
+  --line: #e2e8f0;
+  --grid-line: rgba(15, 23, 42, 0.06);
+
+  --brand: #10b981;
+  --accent: #047857;
+  --accent-soft: #065f46;
+  --warning: #b45309;
+  --danger: #be123c;
+  --info: #0e7490;
+  --highlight: #6d28d9;
+  --headline-from: #10b981;
+  --headline-to: #047857;
+
+  --field: #f6f7f9;
+  --field-inset: #ffffff;
+  --field-border: rgba(15, 23, 42, 0.12);
+  --field-border-hover: rgba(15, 23, 42, 0.24);
+  --focus-ring: rgba(16, 185, 129, 0.2);
+  --danger-border: rgba(225, 29, 72, 0.55);
+  --danger-ring: rgba(225, 29, 72, 0.15);
+  --panel: #f6f7f9;
+  --panel-border: rgba(15, 23, 42, 0.08);
+  --panel-shadow: none;
+  --dialog-glow: rgba(16, 185, 129, 0.1);
+
+  --glass-bg: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --glass-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --card-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.25);
+  --scrollbar: #cbd5e1;
+  --scrollbar-hover: #94a3b8;
+  --selection: rgba(16, 185, 129, 0.22);
+  --selection-fg: #064e3b;
 }
 
 @theme inline {
-  --color-background: var(--obsidian-900);
-  --color-foreground: var(--viaco-text);
-  --color-obsidian-950: var(--obsidian-950);
-  --color-obsidian-900: var(--obsidian-900);
-  --color-obsidian-850: var(--obsidian-850);
-  --color-obsidian-800: var(--obsidian-800);
-  --color-obsidian-700: var(--obsidian-700);
-  --color-brand: var(--viaco-brand);
-  --color-brand-soft: var(--viaco-brand-soft);
+  --color-sunken: var(--sunken);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-elevated: var(--elevated);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-tint: var(--tint);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-highlight: var(--highlight);
+  --color-headline-from: var(--headline-from);
+  --color-headline-to: var(--headline-to);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, sans-serif;
@@ -79,42 +194,165 @@
 
 html {
   scroll-behavior: smooth;
-  color-scheme: dark;
 }
 
 body {
-  background: var(--obsidian-900);
-  color: var(--viaco-text);
+  background: var(--canvas);
+  color: var(--fg);
   font-family: var(--font-sans);
   overflow-x: hidden;
 }
 
 ::selection {
-  background: rgba(16, 185, 129, 0.3);
-  color: #a7f3d0;
+  background: var(--selection);
+  color: var(--selection-fg);
 }
 
+/* In the base layer, so a component's own focus style (outline-none plus a
+ * border colour, as on form fields) wins instead of drawing a second ring. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--viaco-brand-soft);
+    outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
 }
 
-/* Sleek scrollbars */
+/* ------------------------------------------------------------------
+ * Shared building blocks. Colours come from the theme tokens, so they
+ * follow every theme; size and spacing stay in Tailwind classes on the
+ * element (and a Tailwind class there overrides these when needed).
+ * ------------------------------------------------------------------ */
+@layer components {
+  /* A text field, select or textarea. Inside a .panel it takes the inset colour. */
+  .field {
+    background-color: var(--field);
+    border: 1px solid var(--field-border);
+    color: var(--fg);
+    outline: none;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      background-color 0.15s ease;
+  }
+  .field::placeholder {
+    color: var(--fg-subtle);
+  }
+  .field:hover:not(:disabled):not(:focus) {
+    border-color: var(--field-border-hover);
+  }
+  .field:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px var(--focus-ring);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--danger-border);
+  }
+  .field[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 4px var(--danger-ring);
+  }
+  .field:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .panel .field {
+    background-color: var(--field-inset);
+  }
+
+  /* A grouped section of a form. */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 1rem;
+    box-shadow: var(--panel-shadow);
+  }
+
+  /* Buttons: .btn plus a variant; size with padding and text classes. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    border-radius: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease,
+      transform 0.1s ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .btn-primary {
+    background-color: var(--brand);
+    color: #04120c;
+    box-shadow:
+      0 10px 28px -10px rgba(16, 185, 129, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: #34d399;
+  }
+  .btn-secondary {
+    border: 1px solid var(--field-border);
+    color: var(--fg-secondary);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--field-border-hover);
+    background-color: color-mix(in srgb, var(--tint) 5%, transparent);
+    color: var(--fg);
+  }
+}
+
+/* Sleek scrollbars: a rounded thumb on a transparent track, inset from the
+ * edge by a transparent border (background-clip keeps the paint inside it). */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--obsidian-900);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--scrollbar);
+  background-clip: padding-box;
+  border: 2.5px solid transparent;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: var(--scrollbar-hover);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Firefox has no ::-webkit-scrollbar; give it the same colours, thin. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+}
+
+/* While a modal dialog is open the page behind it stays still (native
+   <dialog> makes it inert but still lets it scroll, notably on phones). */
+html:has(dialog[open]:modal) {
+  overflow: hidden;
+}
+
+/* For scrolling panels with rounded corners (dialogs): the track stops short
+ * of the corners, so the thumb never pokes past the curve. */
+@utility scroll-rounded {
+  &::-webkit-scrollbar-track {
+    margin-block: 1.25rem;
+  }
 }
 
 @utility no-scrollbar {
@@ -132,10 +370,10 @@ body {
 
 /* Glass surfaces */
 @utility glass-card {
-  background: rgba(14, 21, 37, 0.8);
+  background: color-mix(in srgb, var(--raised) 80%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
 }
 
 @utility glass-panel {
@@ -143,9 +381,7 @@ body {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--glass-border);
-  box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--glass-shadow);
 }
 
 @utility trip-card {
@@ -155,7 +391,7 @@ body {
     box-shadow 0.22s ease;
   &:hover {
     transform: translateY(-4px);
-    box-shadow: 0 18px 40px -15px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--card-shadow);
   }
 }
 
@@ -202,22 +438,22 @@ body {
 
 /* MapLibre "use ⌘/Ctrl + scroll to zoom" overlay on the embedded hero map */
 .maplibregl-cooperative-gesture-screen {
-  background: rgba(4, 7, 14, 0.62) !important;
-  color: var(--viaco-text) !important;
+  background: color-mix(in srgb, var(--sunken) 62%, transparent) !important;
+  color: var(--fg) !important;
   font-family: var(--font-sans) !important;
   font-size: 15px !important;
   font-weight: 600;
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(7, 11, 20, 0.65) !important;
-  color: var(--viaco-muted) !important;
+  background: color-mix(in srgb, var(--canvas) 70%, transparent) !important;
+  color: var(--fg-muted) !important;
   font-size: 10px !important;
   border-radius: 8px 0 0 0 !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: var(--viaco-brand-soft) !important;
+  color: var(--accent) !important;
 }
 
 @keyframes feedSlideIn {

@@ -23,17 +23,17 @@ export function MapSidebarDrawer() {
       }`}
     >
       {/* Solid on phones, where it covers the map; glass beside the map from sm. */}
-      <GlassPanel className="flex h-full flex-col overflow-hidden rounded-2xl max-sm:bg-obsidian-900!">
-        <div className="flex items-center justify-between border-b border-[#1E293B]/80 px-4 py-3">
+      <GlassPanel className="flex h-full flex-col overflow-hidden rounded-2xl max-sm:bg-canvas!">
+        <div className="flex items-center justify-between border-b border-line/80 px-4 py-3">
           <div>
-            <h2 className="font-display text-sm font-bold text-white">Live routes</h2>
-            <p className="mt-0.5 text-[11px] text-[#94A3B8]">Who&rsquo;s moving where, right now</p>
+            <h2 className="font-display text-sm font-bold text-fg">Live routes</h2>
+            <p className="mt-0.5 text-[11px] text-fg-muted">Who&rsquo;s moving where, right now</p>
           </div>
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close panel"
-            className="-m-1 cursor-pointer rounded-lg p-2.5 text-[#94A3B8] transition-colors hover:bg-[#182235] hover:text-[#F8FAFC]"
+            className="-m-1 cursor-pointer rounded-lg p-2.5 text-fg-muted transition-colors hover:bg-elevated hover:text-fg"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -47,8 +47,8 @@ export function MapSidebarDrawer() {
           <RouteVolumeChart />
         </div>
 
-        <div className="flex items-center gap-2 border-t border-[#1E293B]/80 px-4 py-2.5 text-[11px] text-[#94A3B8]">
-          <svg className="h-3.5 w-3.5 text-emerald-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
+        <div className="flex items-center gap-2 border-t border-line/80 px-4 py-2.5 text-[11px] text-fg-muted">
+          <svg className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
           </svg>
           Locations shown at city level only

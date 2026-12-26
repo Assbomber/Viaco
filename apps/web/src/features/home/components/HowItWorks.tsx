@@ -32,7 +32,7 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" aria-labelledby="how-title" className="relative scroll-mt-16 overflow-hidden border-t border-white/[0.06] bg-[#080D18] py-16 sm:py-20">
+    <section id="how-it-works" aria-labelledby="how-title" className="relative scroll-mt-16 overflow-hidden border-t border-tint/[0.06] bg-canvas py-16 sm:py-20">
       <div className="pointer-events-none absolute top-0 left-1/2 h-[220px] w-[540px] -translate-x-1/2 rounded-full bg-emerald-500/[0.06] blur-3xl" />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-12">
@@ -49,19 +49,19 @@ export function HowItWorks() {
           {STEPS.map((step, i) => (
             <li
               key={step.title}
-              className="reveal relative space-y-4 rounded-2xl border border-white/[0.08] bg-obsidian-800/85 p-6 transition-colors hover:border-emerald-500/40"
+              className="reveal relative space-y-4 rounded-2xl border border-tint/[0.08] bg-raised/85 p-6 transition-colors hover:border-emerald-500/40"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono-num rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-extrabold text-emerald-400">
+                <span className="font-mono-num rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-extrabold text-accent">
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-obsidian-800 text-emerald-400">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-tint/[0.08] bg-raised text-accent">
                   {step.icon}
                 </span>
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-white">{step.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{step.body}</p>
+                <h3 className="font-display text-base font-bold text-fg">{step.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{step.body}</p>
               </div>
             </li>
           ))}

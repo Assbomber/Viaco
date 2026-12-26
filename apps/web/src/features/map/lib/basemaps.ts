@@ -1,5 +1,6 @@
 import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
 import type { BasemapKey } from "../types";
+import type { BasemapColors } from "./mapThemes";
 
 /**
  * The basemap (tiles + style underneath the deck.gl routes). To change
@@ -42,20 +43,6 @@ const LABEL_MIN_ZOOM: Record<string, number> = {
   highway_name_other: HIDDEN,
 };
 
-/**
- * The map's look, applied over the provider's style: a neutral, low-contrast
- * dark theme in the spirit of Mapbox Dark. Charcoal land, near-black water,
- * thin grey borders and roads, quiet grey labels, so the coloured routes are
- * the brightest thing on the map. Values are our own; ids are OpenFreeMap's
- * (update them with LABEL_MIN_ZOOM when changing provider).
- */
-const LAND = "#2a2a2b";
-const WATER = "#131415";
-
-/** Shown behind the map while tiles load: the water colour, so loading blends in. */
-export const MAP_BACKDROP = WATER;
-const LABEL_HALO = "rgba(14, 14, 15, 0.85)";
-
 type LayerTheme = {
   paint?: Record<string, unknown>;
   layout?: Record<string, unknown>;
@@ -68,70 +55,85 @@ type LayerTheme = {
  */
 const PLACE_NAME = ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
 
-/** A place label: grey text with a thin dark halo, sentence case unless `layout` says otherwise. */
-function label(color: string, size: unknown, layout: Record<string, unknown> = {}): LayerTheme {
-  return {
-    paint: { "text-color": color, "text-halo-color": LABEL_HALO, "text-halo-width": 1.2, "text-halo-blur": 0.5 },
-    layout: { "text-field": PLACE_NAME, "text-size": size, "text-transform": "none", ...layout },
-  };
-}
-
 /** Line width growing from `low` at zoom 3 to `high` at zoom 9. */
 const width = (low: number, high: number) => ["interpolate", ["linear"], ["zoom"], 3, low, 9, high];
 
-const THEME: Record<string, LayerTheme> = {
-  background: { paint: { "background-color": LAND } },
-  water: { paint: { "fill-color": WATER } },
-  waterway: { paint: { "line-color": WATER } },
-  landcover_ice_shelf: { paint: { "fill-color": "#303031", "fill-opacity": 0.6 } },
-  landcover_glacier: { paint: { "fill-color": "#303031", "fill-opacity": 0.6 } },
-  landuse_residential: { paint: { "fill-color": "#2f2f30", "fill-opacity": 0.6 } },
-  landcover_wood: { paint: { "fill-color": "#2c2e2c" } },
-  landuse_park: { paint: { "fill-color": "#2c2e2c" } },
-  building: { paint: { "fill-color": "#252526", "fill-outline-color": "#202021" } },
-  "aeroway-area": { paint: { "fill-color": "#303031" } },
+/**
+ * The map's look, applied over the provider's style in the theme's colours
+ * (mapThemes.ts): quiet land and water, thin borders and roads, soft labels,
+ * so the coloured routes stand out. Every layer of the style is listed, so no
+ * provider colour shows through. Ids are OpenFreeMap's (update them with
+ * LABEL_MIN_ZOOM when changing provider).
+ */
+function layerTheme(c: BasemapColors): Record<string, LayerTheme> {
+  /** A place label: text with a thin halo, sentence case unless `layout` says otherwise. */
+  const label = (color: string, size: unknown, layout: Record<string, unknown> = {}): LayerTheme => ({
+    paint: { "text-color": color, "text-halo-color": c.labelHalo, "text-halo-width": 1.2, "text-halo-blur": 0.5 },
+    layout: { "text-field": PLACE_NAME, "text-size": size, "text-transform": "none", ...layout },
+  });
+  const countryCaps = { "text-transform": "uppercase", "text-letter-spacing": 0.08 };
 
-  // Roads: a shade lighter than the land, no bright casings.
-  highway_motorway_subtle: { paint: { "line-color": "#3a3a3b" } },
-  highway_motorway_casing: { paint: { "line-color": LAND } },
-  highway_motorway_inner: { paint: { "line-color": "#454546" } },
-  highway_major_subtle: { paint: { "line-color": "#363637" } },
-  highway_major_casing: { paint: { "line-color": LAND } },
-  highway_major_inner: { paint: { "line-color": "#3c3c3d" } },
-  highway_minor: { paint: { "line-color": "#333334" } },
-  railway: { paint: { "line-color": "#38383a" } },
-  railway_dashline: { paint: { "line-color": LAND } },
+  return {
+    background: { paint: { "background-color": c.land } },
+    water: { paint: { "fill-color": c.water } },
+    waterway: { paint: { "line-color": c.water } },
+    landcover_ice_shelf: { paint: { "fill-color": c.ice, "fill-opacity": 0.6 } },
+    landcover_glacier: { paint: { "fill-color": c.ice, "fill-opacity": 0.6 } },
+    landuse_residential: { paint: { "fill-color": c.residential, "fill-opacity": 0.6 } },
+    landcover_wood: { paint: { "fill-color": c.wood } },
+    landuse_park: { paint: { "fill-color": c.wood } },
+    building: { paint: { "fill-color": c.building, "fill-outline-color": c.buildingOutline } },
+    "aeroway-area": { paint: { "fill-color": c.aeroway } },
+    "aeroway-taxiway": { paint: { "line-color": c.runway } },
+    "aeroway-runway-casing": { paint: { "line-color": c.aeroway } },
+    "aeroway-runway": { paint: { "line-color": c.runway } },
+    road_area_pier: { paint: { "fill-color": c.land } },
+    road_pier: { paint: { "line-color": c.land } },
+    highway_path: { paint: { "line-color": c.path } },
 
-  // Borders: thin and grey; states dashed.
-  "boundary_country_z0-4": { paint: { "line-color": "#5b5b5d", "line-width": width(0.6, 1.4) } },
-  "boundary_country_z5-": { paint: { "line-color": "#5b5b5d", "line-width": width(0.6, 1.4) } },
-  boundary_state: {
-    paint: { "line-color": "#454547", "line-width": width(0.4, 1), "line-dasharray": [3, 2] },
-  },
+    // Roads: a shade off the land, no bright casings.
+    highway_motorway_subtle: { paint: { "line-color": c.motorwaySubtle } },
+    highway_motorway_casing: { paint: { "line-color": c.motorwayCasing } },
+    highway_motorway_inner: { paint: { "line-color": c.motorwayInner } },
+    highway_major_subtle: { paint: { "line-color": c.majorSubtle } },
+    highway_major_casing: { paint: { "line-color": c.majorCasing } },
+    highway_major_inner: { paint: { "line-color": c.majorInner } },
+    highway_minor: { paint: { "line-color": c.minor } },
+    railway: { paint: { "line-color": c.railway } },
+    railway_dashline: { paint: { "line-color": c.railwayDash } },
+    railway_transit: { paint: { "line-color": c.railway } },
+    railway_transit_dashline: { paint: { "line-color": c.railwayDash } },
+    railway_minor: { paint: { "line-color": c.railway } },
+    railway_minor_dashline: { paint: { "line-color": c.railwayDash } },
 
-  // Labels: one name per place (English when the map has it), sentence case,
-  // sized and shaded by importance; states and countries in quiet capitals.
-  place_country_major: label("#a8a8aa", ["interpolate", ["linear"], ["zoom"], 2, 12, 5, 15], {
-    "text-transform": "uppercase",
-    "text-letter-spacing": 0.08,
-  }),
-  place_country_minor: label("#a8a8aa", ["interpolate", ["linear"], ["zoom"], 3, 11, 6, 13], {
-    "text-transform": "uppercase",
-    "text-letter-spacing": 0.08,
-  }),
-  place_country_other: label("#a8a8aa", 11, { "text-transform": "uppercase", "text-letter-spacing": 0.08 }),
-  place_state: label("#6f6f72", ["interpolate", ["linear"], ["zoom"], 5, 10, 8, 12], {
-    "text-transform": "uppercase",
-    "text-letter-spacing": 0.15,
-  }),
-  place_city_large: label("#c4c4c6", ["interpolate", ["linear"], ["zoom"], 3, 12, 8, 15]),
-  place_city: label("#a3a3a6", ["interpolate", ["linear"], ["zoom"], 5, 11, 8, 13]),
-  place_town: label("#858588", ["interpolate", ["linear"], ["zoom"], 7, 10.5, 9, 12]),
-  water_name: {
-    paint: { "text-color": "#56595c", "text-halo-color": "rgba(0, 0, 0, 0)" },
-    layout: { "text-field": PLACE_NAME, "text-font": ["Noto Sans Italic"], "text-letter-spacing": 0.05 },
-  },
-};
+    // Borders: thin; states dashed.
+    "boundary_country_z0-4": { paint: { "line-color": c.country, "line-width": width(0.6, 1.4) } },
+    "boundary_country_z5-": { paint: { "line-color": c.country, "line-width": width(0.6, 1.4) } },
+    boundary_state: { paint: { "line-color": c.state, "line-width": width(0.4, 1), "line-dasharray": [3, 2] } },
+
+    // Labels: one name per place (English when the map has it), sentence case,
+    // sized and shaded by importance; states and countries in quiet capitals.
+    place_country_major: label(c.countryLabel, ["interpolate", ["linear"], ["zoom"], 2, 12, 5, 15], countryCaps),
+    place_country_minor: label(c.countryLabel, ["interpolate", ["linear"], ["zoom"], 3, 11, 6, 13], countryCaps),
+    place_country_other: label(c.countryLabel, 11, countryCaps),
+    place_state: label(c.stateLabel, ["interpolate", ["linear"], ["zoom"], 5, 10, 8, 12], {
+      "text-transform": "uppercase",
+      "text-letter-spacing": 0.15,
+    }),
+    place_city_large: label(c.cityLargeLabel, ["interpolate", ["linear"], ["zoom"], 3, 12, 8, 15]),
+    place_city: label(c.cityLabel, ["interpolate", ["linear"], ["zoom"], 5, 11, 8, 13]),
+    place_town: label(c.townLabel, ["interpolate", ["linear"], ["zoom"], 7, 10.5, 9, 12]),
+    place_village: label(c.townLabel, 11),
+    place_suburb: label(c.townLabel, 11),
+    place_other: label(c.townLabel, 11),
+    highway_name_motorway: { paint: { "text-color": c.townLabel, "text-halo-color": c.labelHalo } },
+    highway_name_other: { paint: { "text-color": c.townLabel, "text-halo-color": c.labelHalo } },
+    water_name: {
+      paint: { "text-color": c.waterLabel, "text-halo-color": "rgba(0, 0, 0, 0)" },
+      layout: { "text-field": PLACE_NAME, "text-font": ["Noto Sans Italic"], "text-letter-spacing": 0.05 },
+    },
+  };
+}
 
 /** The basemap's city and town names: hidden for cities our route labels already name. */
 const PLACE_LAYERS = ["place_city_large", "place_city", "place_town"];
@@ -139,17 +141,17 @@ const PLACE_LAYERS = ["place_city_large", "place_city", "place_town"];
 /** Each place layer's filter as the style loaded it, before hidePlaceNames. */
 const styleFilters = new WeakMap<MapLibreMap, Map<string, FilterSpecification | undefined>>();
 
-/**
- * Apply THEME to a freshly loaded style (layers it does not list keep the
- * provider's look). Call it on every style load: it also records the place
- * layers' filters for hidePlaceNames.
- */
-export function applyBasemapTheme(map: MapLibreMap): void {
-  for (const [id, theme] of Object.entries(THEME)) {
+/** Paint the style in these colours. Call it on every style load and on theme change. */
+export function applyBasemapTheme(map: MapLibreMap, colors: BasemapColors): void {
+  for (const [id, theme] of Object.entries(layerTheme(colors))) {
     if (!map.getLayer(id)) continue;
     for (const [name, value] of Object.entries(theme.paint ?? {})) map.setPaintProperty(id, name, value);
     for (const [name, value] of Object.entries(theme.layout ?? {})) map.setLayoutProperty(id, name, value);
   }
+}
+
+/** Record the place layers' filters as the style loaded them, for hidePlaceNames. Call on every style load. */
+export function recordPlaceFilters(map: MapLibreMap): void {
   const filters = new Map<string, FilterSpecification | undefined>();
   for (const id of PLACE_LAYERS) if (map.getLayer(id)) filters.set(id, map.getFilter(id) ?? undefined);
   styleFilters.set(map, filters);
@@ -174,16 +176,17 @@ export function hidePlaceNames(map: MapLibreMap, names: string[]): void {
 /**
  * Icons the provider's style names but its sprite lacks: OpenFreeMap's city
  * and town labels ask for "circle-11", the place dot. Drawn here as a small
- * grey dot with a dark ring, the way Mapbox Dark marks places.
+ * dot with a ring in the theme's colours, the way Mapbox maps mark places.
  */
 const PLACE_DOT_ID = "circle-11";
 
-function placeDot(pixelRatio: number): { width: number; height: number; data: Uint8Array } {
+function placeDot(pixelRatio: number, colors: BasemapColors): { width: number; height: number; data: Uint8Array } {
   const size = Math.round(7 * pixelRatio);
   const data = new Uint8Array(size * size * 4);
   const centre = (size - 1) / 2;
   const fill = 2.2 * pixelRatio;
   const ring = 3.3 * pixelRatio;
+  const [dot, halo] = [colors.placeDot, colors.placeDotRing];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const d = Math.hypot(x - centre, y - centre);
@@ -191,23 +194,30 @@ function placeDot(pixelRatio: number): { width: number; height: number; data: Ui
       const inFill = Math.min(1, Math.max(0, fill + 0.5 - d));
       const inRing = Math.min(1, Math.max(0, ring + 0.5 - d));
       const i = (y * size + x) * 4;
-      const grey = Math.round(0x8a * inFill + 0x12 * (1 - inFill));
-      data[i] = grey;
-      data[i + 1] = grey;
-      data[i + 2] = Math.round(0x8d * inFill + 0x13 * (1 - inFill));
+      for (let k = 0; k < 3; k++) data[i + k] = Math.round(dot[k] * inFill + halo[k] * (1 - inFill));
       data[i + 3] = Math.round(255 * Math.max(inFill, inRing * 0.85));
     }
   }
   return { width: size, height: size, data };
 }
 
-/** Supply the icons above when the style asks for them. Call once, after creating the map. */
-export function provideMissingIcons(map: MapLibreMap): void {
+/**
+ * Supply the icons above when the style asks for them, in the colours
+ * `colors()` returns at that moment. Call once, after creating the map.
+ */
+export function provideMissingIcons(map: MapLibreMap, colors: () => BasemapColors): void {
   map.on("styleimagemissing", (e: { id: string }) => {
     if (e.id !== PLACE_DOT_ID || map.hasImage(PLACE_DOT_ID)) return;
     const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
-    map.addImage(PLACE_DOT_ID, placeDot(pixelRatio), { pixelRatio });
+    map.addImage(PLACE_DOT_ID, placeDot(pixelRatio, colors()), { pixelRatio });
   });
+}
+
+/** Redraw the icons above in new colours (theme change). */
+export function repaintIcons(map: MapLibreMap, colors: BasemapColors): void {
+  if (!map.hasImage(PLACE_DOT_ID)) return;
+  const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  map.updateImage(PLACE_DOT_ID, placeDot(pixelRatio, colors));
 }
 
 /** Apply LABEL_MIN_ZOOM to the loaded style; layers not listed are untouched. */

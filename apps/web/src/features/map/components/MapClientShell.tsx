@@ -7,13 +7,13 @@ const WorldMapDashboard = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="fixed inset-0 flex items-center justify-center bg-obsidian-950" role="status">
+      <div className="fixed inset-0 flex items-center justify-center bg-sunken" role="status">
         <div className="glass-panel flex items-center gap-3 rounded-2xl px-5 py-3">
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-radar-pulse rounded-full bg-emerald-400" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
           </span>
-          <span className="text-xs font-medium tracking-wide text-slate-400">Loading live map…</span>
+          <span className="text-xs font-medium tracking-wide text-fg-muted">Loading live map…</span>
         </div>
       </div>
     ),
