@@ -66,6 +66,40 @@ export interface PresignedUpload {
   expires_at: string;
 }
 
+export type MatchType = "exact" | "overlap" | "convergence";
+
+export type SearchMode = "origin_destination" | "origin_only" | "destination_only";
+
+export interface SearchStop {
+  city: City;
+  /** YYYY-MM-DD */
+  date: string;
+}
+
+export interface TripMatch extends Trip {
+  match_type: MatchType;
+  join_at: SearchStop | null;
+  leave_at: SearchStop | null;
+}
+
+export interface SearchTripsParams {
+  origin?: string;
+  destination?: string;
+  /** YYYY-MM-DD (omit for "Any date") */
+  date?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface SearchTripsResponse {
+  mode: SearchMode;
+  /** Present when an exact date filter was supplied; omitted for any-date searches. */
+  date?: string;
+  total_matches: number;
+  data: TripMatch[];
+  next_cursor?: string;
+}
+
 export interface Trip {
   id: string;
   host: { id: string; name: string; avatar_url: string };
