@@ -20,6 +20,8 @@ interface SearchCityInputProps {
   variant?: "default" | "bar";
   /** Optional extra padding (e.g. to leave room for the overlapping swap button). */
   segmentClassName?: string;
+  /** Direction the autocomplete menu opens (use "up" when anchored near the bottom of the viewport). */
+  dropdownDirection?: "down" | "up";
 }
 
 type Results =
@@ -42,6 +44,7 @@ export function SearchCityInput({
   onClearCity,
   variant = "default",
   segmentClassName = "",
+  dropdownDirection = "down",
 }: SearchCityInputProps) {
   const listId = useId();
   const [editing, setEditing] = useState(false);
@@ -177,8 +180,14 @@ export function SearchCityInput({
 
       {expanded ? (
         <div
-          className={`absolute top-full right-0 left-0 z-50 overflow-hidden rounded-xl border border-tint/[0.12] bg-surface/95 shadow-2xl shadow-black/60 backdrop-blur-xl ${
-            isBar ? "mt-4 min-w-[230px]" : "mt-2"
+          className={`absolute right-0 left-0 z-50 overflow-hidden rounded-xl border border-tint/[0.12] bg-surface/95 shadow-2xl shadow-black/60 backdrop-blur-xl ${
+            dropdownDirection === "up"
+              ? isBar
+                ? "bottom-full mb-4 min-w-[230px]"
+                : "bottom-full mb-2"
+              : isBar
+                ? "top-full mt-4 min-w-[230px]"
+                : "top-full mt-2"
           }`}
         >
           <ul id={listId} role="listbox" aria-label="Matching cities" className="max-h-56 overflow-y-auto py-1">

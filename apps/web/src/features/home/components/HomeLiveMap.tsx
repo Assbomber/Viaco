@@ -41,10 +41,10 @@ const RouteMapViewport = dynamic(
 
 /**
  * The live 2D route map embedded behind the homepage hero: same map as
- * /map, with page-friendly gestures and room left for the hero copy
- * (`copyBottom`: where the copy ends, used below lg where it overlays the map).
+ * /map, with page-friendly gestures and room left for the bottom-centered
+ * hero dock (`dockHeight`).
  */
-export function HomeLiveMap({ copyBottom = 0 }: { copyBottom?: number }) {
+export function HomeLiveMap({ dockHeight = 0 }: { dockHeight?: number }) {
   const viewportRef = useRef<RouteMapViewportHandle | null>(null);
   const [containerRef, size] = useElementSize<HTMLDivElement>();
   const reducedMotion = useReducedMotion();
@@ -60,18 +60,19 @@ export function HomeLiveMap({ copyBottom = 0 }: { copyBottom?: number }) {
     if (tierFilter !== "all") setTierFilter("all");
   }, []);
 
-  // Centre routes in the space not covered by the hero copy (once measured,
-  // so the map doesn't visibly slide on load).
+  // Frame live routes in the open upper viewport above the bottom-centered hero dock.
+  const bottomReserve = dockHeight
+    ? Math.min(dockHeight + 28, Math.round(size.height * 0.58))
+    : Math.round(size.height * 0.42);
   const padding =
     size.width === 0
       ? undefined
-      : size.width >= 1024
-        ? { left: Math.round(size.width * 0.44), top: 40, bottom: 90, right: 40 }
-        : {
-            // Below the hero copy (measured by HomeHero, which keeps 320px of map under it).
-            top: Math.min(copyBottom ? copyBottom + 28 : Math.round(size.height * 0.56), size.height - 240),
-            bottom: 56,
-          };
+      : {
+          top: 68,
+          bottom: bottomReserve,
+          left: 40,
+          right: 40,
+        };
 
   return (
     <div ref={containerRef} className="absolute inset-0">
@@ -85,11 +86,10 @@ export function HomeLiveMap({ copyBottom = 0 }: { copyBottom?: number }) {
 
       <MapTooltip hoverInfo={hoverInfo} width={size.width} height={size.height} />
 
-      {/* Map chrome: legend, zoom, open full map */}
-      <div className="pointer-events-none absolute right-4 bottom-4 z-10 flex flex-col items-end gap-2 sm:right-6 sm:bottom-6">
-        <MapFeedStatus />
+      {/* Map chrome: top-right aligned with SiteHeader right edge */}
+      <div className="pointer-events-none absolute top-3.5 right-4 z-20 flex flex-col items-end gap-2 sm:top-5 sm:right-6 lg:right-8">
         <div className="pointer-events-auto flex items-center gap-2">
-          <div className="glass-card flex overflow-hidden rounded-xl">
+          <div className="glass-card hidden overflow-hidden rounded-xl sm:flex">
             <button
               type="button"
               onClick={() => viewportRef.current?.zoomIn()}
@@ -109,30 +109,29 @@ export function HomeLiveMap({ copyBottom = 0 }: { copyBottom?: number }) {
           </div>
           <Link
             href="/map"
-            className="glass-card inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-fg transition-colors hover:border-emerald-500/50 hover:text-accent-soft"
+            className="glass-card inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-fg transition-colors hover:border-emerald-500/50 hover:text-accent-soft sm:h-9 sm:px-3.5"
           >
-            Open full map
+            <span className="sm:hidden">Map</span>
+            <span className="hidden sm:inline">Open full map</span>
             <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
             </svg>
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-full border border-tint/[0.08] bg-canvas/80 px-3 py-1.5 text-[11px] text-fg-secondary shadow-lg backdrop-blur-md">
+        <div className="hidden flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-full border border-tint/[0.08] bg-canvas/80 px-3 py-1.5 text-[11px] text-fg-secondary shadow-lg backdrop-blur-md sm:flex">
           <span className="font-mono-num text-fg-muted">
             {routes.length} routes · {travelerCount.toLocaleString()} travelers
           </span>
-          <span className="hidden h-3 w-px bg-tint/10 sm:block" />
+          <span className="hidden h-3 w-px bg-tint/10 md:block" />
           {tierLegend(palette).map((item) => (
-            <span key={item.tier} className="flex items-center gap-1.5">
+            <span key={item.tier} className="hidden items-center gap-1.5 md:flex">
               <span className="h-2 w-2 rounded-full" style={{ background: item.color }} />
               {item.label}
             </span>
           ))}
         </div>
-        <span className="hidden text-[10px] text-fg-subtle lg:block">
-          Drag to explore · hover a route for details · click a city to zoom in
-        </span>
+        <MapFeedStatus />
       </div>
     </div>
   );

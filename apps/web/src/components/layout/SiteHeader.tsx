@@ -10,7 +10,12 @@ const NAV_LINKS = [
   { href: "/#trust", label: "Safety" },
 ];
 
-export function SiteHeader() {
+interface SiteHeaderProps {
+  /** Optional custom center element (e.g. search pill on /search), replacing marketing nav links. */
+  centerSlot?: React.ReactNode;
+}
+
+export function SiteHeader({ centerSlot }: SiteHeaderProps) {
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-tint/[0.06] bg-canvas/85 backdrop-blur-xl">
       <a
@@ -19,25 +24,30 @@ export function SiteHeader() {
       >
         Skip to content
       </a>
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="flex h-full w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <BrandMark />
 
-        {/* From lg: below that the header keeps its actions; these are anchors further down the page. */}
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors hover:bg-tint/[0.05] hover:text-fg"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+        {centerSlot ? (
+          <div className="hidden min-w-0 flex-1 items-center justify-center md:flex">
+            {centerSlot}
+          </div>
+        ) : (
+          /* From lg: below that the header keeps its actions; these are anchors further down the page. */
+          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors hover:bg-tint/[0.05] hover:text-fg"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <HostRouteButton />
-          <AccountMenu />
           {/* From sm up: on phones the hero's live map has its own "Open full map" button. */}
           <Link
             href="/map"
@@ -49,6 +59,7 @@ export function SiteHeader() {
             </span>
             Live map
           </Link>
+          <AccountMenu />
         </div>
       </div>
     </header>

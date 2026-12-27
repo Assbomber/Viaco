@@ -1,5 +1,5 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { IconLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type {
   ArrivalRipple,
   CityHub,
@@ -20,8 +20,25 @@ import { lerpRgb } from "./geospatial";
  */
 type InMap = { beforeId?: string };
 
+/** Sleek directional navigation chevron / paper-plane pointer pointing North (0 deg), tinted via deck.gl mask. */
+export const TRAVELER_ARROW_ICON = {
+  url:
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">` +
+        `<path d="M32 6 L54 54 L32 43 L10 54 Z" fill="#ffffff" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>` +
+        `</svg>`
+    ),
+  width: 64,
+  height: 64,
+  anchorX: 32,
+  anchorY: 32,
+  mask: true,
+};
+
 export interface DotRenderPoint {
   position: LngLat;
+  angle: number;
   color: RGB;
   tier: VolumeTier;
   isHovered: boolean;
@@ -127,28 +144,16 @@ export function buildDeckLayers({
   );
 
   layers.push(
-    new ScatterplotLayer<DotRenderPoint, InMap>({
+    new IconLayer<DotRenderPoint, InMap>({
       beforeId,
-      id: "viaco-dot-glows",
+      id: "viaco-traveler-arrows",
       data: dotPositions,
+      sizeUnits: "pixels",
       getPosition: (d) => d.position,
-      getRadius: (d) => (d.isHovered ? 110000 : d.tier === "light" ? 80000 : 62000),
-      radiusMinPixels: 4.5,
-      radiusMaxPixels: 9.5,
-      getFillColor: (d) => (d.isHovered ? [...hoverColor, 160] : [...d.color, 90]),
-    }),
-    new ScatterplotLayer<DotRenderPoint, InMap>({
-      beforeId,
-      id: "viaco-dot-cores",
-      data: dotPositions,
-      getPosition: (d) => d.position,
-      getRadius: (d) => (d.isHovered ? 50000 : d.tier === "light" ? 36000 : 26000),
-      radiusMinPixels: 2.1,
-      radiusMaxPixels: 4.4,
-      stroked: true,
-      lineWidthMinPixels: 1,
-      getFillColor: [255, 255, 255, 255],
-      getLineColor: (d) => [...d.color, 255],
+      getIcon: () => TRAVELER_ARROW_ICON,
+      getAngle: (d) => d.angle,
+      getSize: (d) => (d.isHovered ? 20 : d.tier === "light" ? 15 : 13),
+      getColor: (d) => (d.isHovered ? [...hoverColor, 255] : [...d.color, 240]),
     }),
     new ScatterplotLayer<ArrivalRipple, InMap>({
       beforeId,
