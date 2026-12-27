@@ -1,7 +1,14 @@
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { City, CreateTripRequest, PresignedUpload, Trip } from "./types";
+import type {
+  City,
+  CreateTripRequest,
+  PresignedUpload,
+  SearchTripsParams,
+  SearchTripsResponse,
+  Trip,
+} from "./types";
 
-/** Fired on `window` after a trip is published, so open maps can refresh. */
+/** Fired on `window` after a trip is published, so open maps and search views can refresh. */
 export const TRIP_PUBLISHED_EVENT = "viaco:trip-published";
 
 /** Cities matching what the visitor typed, best match first (`GET /v1/cities?q=`). */
@@ -9,6 +16,25 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   const params = new URLSearchParams({ q: query, limit: "8" });
   const res = await apiFetch<{ data: City[] }>(`/v1/cities?${params}`, { signal });
   return res.data;
+}
+
+/** Matches published, bookable trips (`GET /v1/trips/search`). */
+export async function searchTrips(
+  params: SearchTripsParams,
+  signal?: AbortSignal
+): Promise<SearchTripsResponse> {
+  const qs = new URLSearchParams();
+  if (params.origin) qs.set("origin", params.origin);
+  if (params.destination) qs.set("destination", params.destination);
+  if (params.date) qs.set("date", params.date);
+  if (params.limit) qs.set("limit", String(params.limit));
+  if (params.cursor) qs.set("cursor", params.cursor);
+  return apiFetch<SearchTripsResponse>(`/v1/trips/search?${qs}`, { signal });
+}
+
+/** Fetches one trip with its itinerary (`GET /v1/trips/:id`). */
+export async function getTrip(id: string, signal?: AbortSignal): Promise<Trip> {
+  return apiFetch<Trip>(`/v1/trips/${encodeURIComponent(id)}`, { signal });
 }
 
 /** Publishes a trip for the signed-in user (`POST /v1/trips`). */

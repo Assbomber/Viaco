@@ -213,6 +213,42 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/trips/search:
+    get:
+      tags: [Trips]
+      summary: Search trips
+      description: |
+        Matches published trips with seats available (`open_seats > seats_filled`).
+        When `date` is provided, matches that exact date. When `date` is omitted
+        ("Any date"), matches all upcoming trips from yesterday (UTC) onward.
+        Each trip appears at most once under its best match type:
+
+        - **`origin_destination`** (`origin` + `destination`):
+          `exact` (direct 2-stop route `origin → destination` with no intermediate stops),
+          `overlap` (multi-stop `origin → … → destination` or forward sub-route),
+          `convergence` (arriving at `destination`).
+        - **`origin_only`** (`origin` only):
+          `exact` (origin stop), `overlap` (intermediate stop).
+        - **`destination_only`** (`destination` only):
+          `overlap` (intermediate stop arrival), `convergence` (final destination arrival).
+
+        Ordered by match tier, trip departure date, then id. Keyset-paginated via `next_cursor`.
+      operationId: searchTrips
+      parameters:
+        - { name: origin, in: query, description: Origin or boarding city id (required if `destination` is omitted)., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: destination, in: query, description: Destination or alighting city id (required if `origin` is omitted; must differ from `origin`)., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: date, in: query, required: false, description: Exact travel date (`YYYY-MM-DD`, not before yesterday UTC). Omit to search all upcoming dates., schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: Opaque `next_cursor` from the previous page., schema: { type: string } }
+      responses:
+        "200":
+          description: One page of matching trips with match metadata.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResponse" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/trips/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -658,6 +694,56 @@ components:
         published_at: { type: [string, "null"], format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    MatchType:
+      type: string
+      enum: [exact, overlap, convergence]
+
+    SearchMode:
+      type: string
+      enum: [origin_destination, origin_only, destination_only]
+
+    SearchStop:
+      type: object
+      required: [city, date]
+      properties:
+        city: { $ref: "#/components/schemas/City" }
+        date: { type: string, format: date }
+
+    TripMatch:
+      allOf:
+        - { $ref: "#/components/schemas/Trip" }
+        - type: object
+          required: [match_type, join_at, leave_at]
+          properties:
+            match_type: { $ref: "#/components/schemas/MatchType" }
+            join_at:
+              oneOf:
+                - { $ref: "#/components/schemas/SearchStop" }
+                - { type: "null" }
+              description: Where the traveller joins the trip; null in `destination_only` mode and `convergence` matches.
+            leave_at:
+              oneOf:
+                - { $ref: "#/components/schemas/SearchStop" }
+                - { type: "null" }
+              description: Where the traveller leaves the trip; null in `origin_only` mode.
+
+    SearchResponse:
+      type: object
+      required: [mode, total_matches, data]
+      properties:
+        mode: { $ref: "#/components/schemas/SearchMode" }
+        date:
+          type: string
+          format: date
+          description: Present when an exact `date` filter was supplied; omitted for any-date searches.
+        total_matches: { type: integer, format: int64 }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/TripMatch" }
+        next_cursor:
+          type: string
+          description: Present when another page exists; pass back as `cursor`.
 
     TripPage:
       type: object

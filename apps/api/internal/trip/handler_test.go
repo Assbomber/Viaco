@@ -37,13 +37,29 @@ func (fakeAuthStore) GetUserBySessionToken(_ context.Context, raw string) (auth.
 }
 
 type fakeStore struct {
-	trips     []Trip
-	created   *CreateTripInput
-	lastList  ListFilter
-	cancelled map[string]bool
+	trips      []Trip
+	matches    []TripMatch
+	matchTotal int64
+	created    *CreateTripInput
+	lastList   ListFilter
+	lastSearch SearchFilter
+	cancelled  map[string]bool
 	// last city search
 	searchKey   string
 	searchLimit int
+}
+
+func (s *fakeStore) SearchTrips(_ context.Context, f SearchFilter) (SearchResult, error) {
+	s.lastSearch = f
+	out := s.matches
+	if f.Limit < len(out) {
+		out = out[:f.Limit]
+	}
+	total := s.matchTotal
+	if total == 0 {
+		total = int64(len(s.matches))
+	}
+	return SearchResult{Mode: f.Mode(), Total: total, Matches: out}, nil
 }
 
 func (s *fakeStore) SearchCities(_ context.Context, key string, limit int) ([]City, error) {
@@ -343,4 +359,68 @@ func TestCreateTripCoverImage(t *testing.T) {
 			t.Fatalf("storage key should not be part of the response")
 		}
 	})
+}
+
+func TestSearchTripsHandler(t *testing.T) {
+	d, _ := ParseDate("2027-01-20")
+	coverKey := "trip-covers/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.webp"
+	store := &fakeStore{
+		matches: []TripMatch{
+			{Trip: Trip{ID: "aaaaaaaa-0000-0000-0000-000000000001", DepartureDate: d, CoverImageKey: &coverKey}, MatchType: MatchExact},
+			{Trip: Trip{ID: "aaaaaaaa-0000-0000-0000-000000000002", DepartureDate: d}, MatchType: MatchOverlap},
+			{Trip: Trip{ID: "aaaaaaaa-0000-0000-0000-000000000003", DepartureDate: d}, MatchType: MatchConvergence},
+		},
+		matchTotal: 3,
+	}
+	e := newTestServerWithCovers(store, fakeCovers{valid: map[string]bool{coverKey: true}})
+
+	rec := do(e, http.MethodGet, "/v1/trips/search?origin=delhi&destination=mumbai&date=2027-01-20&limit=2", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var resp SearchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Mode != ModeOriginDestination || resp.TotalMatches != 3 || len(resp.Data) != 2 || resp.NextCursor == "" {
+		t.Fatalf("unexpected search response: %+v", resp)
+	}
+	if resp.Data[0].CoverImageURL == nil || *resp.Data[0].CoverImageURL != "https://cdn.test/"+coverKey {
+		t.Fatalf("expected cover_image_url to be resolved, got %+v", resp.Data[0].CoverImageURL)
+	}
+	if store.lastSearch.Limit != 3 || store.lastSearch.OriginCityID != "delhi" || store.lastSearch.DestinationCityID != "mumbai" {
+		t.Fatalf("unexpected search filter: %+v", store.lastSearch)
+	}
+	cur, err := DecodeSearchCursor(resp.NextCursor)
+	if err != nil || cur.Priority != 2 || cur.ID != resp.Data[1].ID || cur.DepartureDate.String() != "2027-01-20" {
+		t.Fatalf("unexpected cursor: %+v (%v)", cur, err)
+	}
+
+	// Single-place modes and optional (any) date.
+	if rec := do(e, http.MethodGet, "/v1/trips/search?origin=delhi&date=2027-01-20", "", ""); rec.Code != http.StatusOK || store.lastSearch.Mode() != ModeOriginOnly {
+		t.Fatalf("origin_only failed: code=%d mode=%s", rec.Code, store.lastSearch.Mode())
+	}
+	if rec := do(e, http.MethodGet, "/v1/trips/search?destination=mumbai&date=2027-01-20", "", ""); rec.Code != http.StatusOK || store.lastSearch.Mode() != ModeDestinationOnly {
+		t.Fatalf("destination_only failed: code=%d mode=%s", rec.Code, store.lastSearch.Mode())
+	}
+	if rec := do(e, http.MethodGet, "/v1/trips/search?origin=delhi&destination=mumbai", "", ""); rec.Code != http.StatusOK || store.lastSearch.Date != nil || store.lastSearch.MinDate.String() != "2027-01-09" {
+		t.Fatalf("any-date search failed: code=%d filter=%+v", rec.Code, store.lastSearch)
+	}
+
+	// Validation errors.
+	for _, path := range []string{
+		"/v1/trips/search",
+		"/v1/trips/search?date=2027-01-20",
+		"/v1/trips/search?origin=delhi&date=20-01-2027",
+		"/v1/trips/search?origin=delhi&date=2027-01-01",
+		"/v1/trips/search?origin=delhi&destination=delhi&date=2027-01-20",
+		"/v1/trips/search?origin=Bad!&date=2027-01-20",
+		"/v1/trips/search?origin=delhi&date=2027-01-20&limit=0",
+		"/v1/trips/search?origin=delhi&date=2027-01-20&limit=101",
+		"/v1/trips/search?origin=delhi&date=2027-01-20&cursor=nope",
+	} {
+		if rec := do(e, http.MethodGet, path, "", ""); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: expected 422, got %d: %s", path, rec.Code, rec.Body)
+		}
+	}
 }

@@ -63,6 +63,7 @@ func (h *Handler) presentAll(trips []Trip) {
 func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc) {
 	g.GET("/cities", h.SearchCities)
 	g.GET("/trips", h.ListTrips)
+	g.GET("/trips/search", h.SearchTrips)
 	g.POST("/trips", h.CreateTrip, requireAuth)
 	g.GET("/trips/:id", h.GetTrip)
 	g.DELETE("/trips/:id", h.CancelTrip, requireAuth)
@@ -169,6 +170,104 @@ func (h *Handler) GetTrip(c *echo.Context) error {
 	}
 	h.present(&t)
 	return c.JSON(http.StatusOK, t)
+}
+
+// SearchTrips matches published, bookable trips by exact, overlap, or
+// convergence rules. When date is provided, matches that exact date; when
+// omitted ("any date"), matches all upcoming trips from yesterday (UTC) onward.
+//
+// Query: origin, destination (city ids; at least one required), date
+// (YYYY-MM-DD, optional), limit (1-100, default 20), cursor (from next_cursor).
+func (h *Handler) SearchTrips(c *echo.Context) error {
+	ctx := c.Request().Context()
+	f, fields := h.parseSearchFilter(c)
+	if fields != nil {
+		return httpx.ValidationFailed(c, fields)
+	}
+
+	pageSize := f.Limit
+	f.Limit = pageSize + 1 // one extra row tells us whether there is a next page
+	res, err := h.store.SearchTrips(ctx, f)
+	if err != nil {
+		slog.ErrorContext(ctx, "search trips", "err", err)
+		return httpx.Error(c, http.StatusInternalServerError, "failed to search trips")
+	}
+
+	matches := res.Matches
+	var next string
+	if len(matches) > pageSize {
+		matches = matches[:pageSize]
+		last := matches[pageSize-1]
+		next = SearchCursor{
+			Priority:      matchPriority(last.MatchType),
+			DepartureDate: last.DepartureDate,
+			ID:            last.ID,
+		}.Encode()
+	}
+	if matches == nil {
+		matches = []TripMatch{}
+	}
+	for i := range matches {
+		h.present(&matches[i].Trip)
+	}
+	return c.JSON(http.StatusOK, SearchResponse{
+		Mode:         res.Mode,
+		Date:         f.Date,
+		TotalMatches: res.Total,
+		Data:         matches,
+		NextCursor:   next,
+	})
+}
+
+func (h *Handler) parseSearchFilter(c *echo.Context) (SearchFilter, map[string]string) {
+	fields := map[string]string{}
+	minDate := h.today().AddDays(-departureGraceDays)
+	f := SearchFilter{
+		OriginCityID:      c.QueryParam("origin"),
+		DestinationCityID: c.QueryParam("destination"),
+		MinDate:           minDate,
+		Limit:             defaultPageSize,
+	}
+	if f.OriginCityID != "" && !cityIDPattern.MatchString(f.OriginCityID) {
+		fields["origin"] = "is not a valid city id"
+	}
+	if f.DestinationCityID != "" && !cityIDPattern.MatchString(f.DestinationCityID) {
+		fields["destination"] = "is not a valid city id"
+	}
+	if f.OriginCityID == "" && f.DestinationCityID == "" {
+		fields["origin"] = "origin or destination is required"
+	} else if f.OriginCityID != "" && f.OriginCityID == f.DestinationCityID {
+		fields["destination"] = "must differ from origin"
+	}
+	if v := c.QueryParam("date"); v != "" {
+		if d, err := ParseDate(v); err != nil {
+			fields["date"] = err.Error()
+		} else if d.Before(minDate.Time) {
+			fields["date"] = "must not be in the past"
+		} else {
+			f.Date = &d
+		}
+	}
+	if v := c.QueryParam("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxPageSize {
+			fields["limit"] = "must be between 1 and " + strconv.Itoa(maxPageSize)
+		} else {
+			f.Limit = n
+		}
+	}
+	if v := c.QueryParam("cursor"); v != "" {
+		cur, err := DecodeSearchCursor(v)
+		if err != nil {
+			fields["cursor"] = err.Error()
+		} else {
+			f.After = &cur
+		}
+	}
+	if len(fields) > 0 {
+		return SearchFilter{}, fields
+	}
+	return f, nil
 }
 
 // ListTrips returns upcoming published trips, paginated by cursor.

@@ -118,8 +118,8 @@ test: test-api ## Run all tests
 test-api: ## Run Go tests
 	cd $(API_DIR) && go test ./...
 
-test-db: ## Integration-test trip writes against a scratch Postgres database (needs make infra-up)
-	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/projection/
+test-db: ## Integration-test trip writes and search against a scratch Postgres database (needs make infra-up)
+	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/projection/ ./internal/trip/
 
 test-storage: ## Integration-test object storage against local RustFS (needs make infra-up)
 	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/platform/storage/
