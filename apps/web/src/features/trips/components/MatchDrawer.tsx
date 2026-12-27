@@ -36,18 +36,18 @@ interface MatchDrawerProps {
 const TIER_STYLES = {
   emerald: {
     hover: "hover:border-emerald-500/50",
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    avatar: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+    badge: "bg-emerald-500/15 text-accent-soft border-emerald-500/30",
+    avatar: "bg-emerald-500/20 text-accent-soft border-emerald-500/30",
   },
   amber: {
     hover: "hover:border-amber-500/50",
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    avatar: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+    badge: "bg-amber-500/15 text-warning border-amber-500/30",
+    avatar: "bg-amber-500/20 text-warning border-amber-500/30",
   },
   violet: {
     hover: "hover:border-violet-500/50",
-    badge: "bg-violet-500/15 text-violet-300 border-violet-500/30",
-    avatar: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+    badge: "bg-violet-500/15 text-highlight border-violet-500/30",
+    avatar: "bg-violet-500/20 text-highlight border-violet-500/30",
   },
 } as const;
 
@@ -68,7 +68,7 @@ function DrawerCard({
     <button
       type="button"
       onClick={onClick}
-      className={`w-full cursor-pointer space-y-2.5 rounded-xl border border-white/[0.08] bg-[#0E1525] p-3.5 text-left transition-all ${s.hover}`}
+      className={`w-full cursor-pointer space-y-2.5 rounded-xl border border-tint/[0.08] bg-raised p-3.5 text-left transition-all ${s.hover}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -78,13 +78,13 @@ function DrawerCard({
             {initials(match.host.name)}
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-fg">
               <span className="truncate">
                 {match.origin.name} → {match.destination.name}
               </span>
-              <span className="text-[10px] font-semibold text-emerald-400">✓</span>
+              <span className="text-[10px] font-semibold text-accent">✓</span>
             </div>
-            <div className="truncate text-[11px] text-slate-400">
+            <div className="truncate text-[11px] text-fg-muted">
               {match.host.name} · {formatShortDate(match.departure_date)} – {formatShortDate(match.end_date)}
             </div>
           </div>
@@ -95,25 +95,25 @@ function DrawerCard({
       </div>
 
       {stopsTrail ? (
-        <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-300/90">
+        <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] text-warning/90">
           {stopsTrail}
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg-muted">
         <div className="flex flex-wrap items-center gap-1.5">
           {match.join_at ? (
-            <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-slate-200">
+            <span className="rounded bg-tint/[0.05] px-1.5 py-0.5 text-fg-soft">
               Join: {match.join_at.city.name} ({formatShortDate(match.join_at.date)})
             </span>
           ) : null}
           {match.leave_at ? (
-            <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-slate-200">
+            <span className="rounded bg-tint/[0.05] px-1.5 py-0.5 text-fg-soft">
               Leave: {match.leave_at.city.name} ({formatShortDate(match.leave_at.date)})
             </span>
           ) : null}
         </div>
-        <span className="font-mono-num shrink-0 text-emerald-300">
+        <span className="font-mono-num shrink-0 text-accent-soft">
           {match.seats_available}/{match.open_seats} seats
         </span>
       </div>
@@ -167,25 +167,25 @@ export function MatchDrawer({
 
       <aside
         aria-label="3-Tier Live Match results"
-        className={`fixed top-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-white/[0.09] bg-[#0A101D] shadow-2xl transition-transform duration-300 ${
+        className={`fixed top-0 right-0 z-50 flex h-full w-full max-w-md flex-col border-l border-tint/[0.09] bg-surface shadow-2xl transition-transform duration-300 ${
           open ? "translate-x-0" : "pointer-events-none translate-x-full"
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#070B14]/90 p-5">
+        <div className="flex items-center justify-between border-b border-tint/[0.07] bg-canvas/90 p-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-accent">
                 3-Tier Live Match
               </span>
-              <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+              <span className="rounded-full bg-tint/[0.07] px-2 py-0.5 text-[10px] font-semibold text-fg-secondary">
                 {dateLabel}
               </span>
             </div>
-            <h2 className="mt-0.5 truncate font-display text-lg font-bold text-white">{title}</h2>
+            <h2 className="mt-0.5 truncate font-display text-lg font-bold text-fg">{title}</h2>
             {!loading && !error ? (
-              <p className="mt-0.5 text-[11px] text-slate-400">
+              <p className="mt-0.5 text-[11px] text-fg-muted">
                 {totalMatches} {totalMatches === 1 ? "match" : "matches"}
                 {mode ? ` · ${mode.replace("_", " ")}` : ""}
               </p>
@@ -195,7 +195,7 @@ export function MatchDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close match drawer"
-            className="cursor-pointer rounded-xl p-2 text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white"
+            className="cursor-pointer rounded-xl p-2 text-fg-muted transition-colors hover:bg-tint/[0.07] hover:text-fg"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -208,11 +208,11 @@ export function MatchDrawer({
           {loading ? (
             <div className="space-y-3" aria-busy="true">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.03]" />
+                <div key={i} className="h-24 animate-pulse rounded-xl border border-tint/[0.06] bg-tint/[0.03]" />
               ))}
             </div>
           ) : error ? (
-            <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200">
+            <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-danger">
               {error}
             </div>
           ) : (
@@ -222,27 +222,27 @@ export function MatchDrawer({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-accent">
                       Tier 1 · Exact Route
                     </h3>
                   </div>
-                  <span className="text-xs font-bold text-slate-300">{exact.length} found</span>
+                  <span className="text-xs font-bold text-fg-secondary">{exact.length} found</span>
                 </div>
                 {exact.length === 0 ? (
-                  <div className="space-y-2 rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-4 text-center">
-                    <p className="text-xs font-semibold text-white">
+                  <div className="space-y-2 rounded-xl border border-dashed border-line bg-canvas/60 p-4 text-center">
+                    <p className="text-xs font-semibold text-fg">
                       No exact {fromLabel || "origin"} → {toLabel || "destination"} route
                       {dateLabel !== "Any date" ? ` on ${dateLabel}` : ""} yet
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-fg-muted">
                       Viaco automatically pulled{" "}
-                      <strong className="text-amber-400">{overlap.length} overlapping</strong> &amp;{" "}
-                      <strong className="text-violet-400">{convergence.length} destination</strong> matches below.
+                      <strong className="text-warning">{overlap.length} overlapping</strong> &amp;{" "}
+                      <strong className="text-highlight">{convergence.length} destination</strong> matches below.
                     </p>
                     <button
                       type="button"
                       onClick={onHostRoute}
-                      className="mt-1 cursor-pointer rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25"
+                      className="mt-1 cursor-pointer rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-accent-soft transition-colors hover:bg-emerald-500/25"
                     >
                       + Be the first to host this route
                     </button>
@@ -255,18 +255,18 @@ export function MatchDrawer({
               </section>
 
               {/* Tier 2: Overlapping */}
-              <section className="space-y-2.5 border-t border-white/[0.06] pt-3">
+              <section className="space-y-2.5 border-t border-tint/[0.06] pt-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#F59E0B]" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-warning">
                       Tier 2 · Overlapping Corridor
                     </h3>
                   </div>
-                  <span className="text-xs font-bold text-slate-300">{overlap.length} found</span>
+                  <span className="text-xs font-bold text-fg-secondary">{overlap.length} found</span>
                 </div>
                 {overlap.length === 0 ? (
-                  <p className="text-xs italic text-slate-500">
+                  <p className="text-xs italic text-fg-subtle">
                     No multi-stop corridors overlapping this window right now.
                   </p>
                 ) : (
@@ -277,18 +277,18 @@ export function MatchDrawer({
               </section>
 
               {/* Tier 3: Destination Convergence */}
-              <section className="space-y-2.5 border-t border-white/[0.06] pt-3">
+              <section className="space-y-2.5 border-t border-tint/[0.06] pt-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_#8B5CF6]" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-violet-400">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-highlight">
                       Tier 3 · Destination Convergence
                     </h3>
                   </div>
-                  <span className="text-xs font-bold text-slate-300">{convergence.length} found</span>
+                  <span className="text-xs font-bold text-fg-secondary">{convergence.length} found</span>
                 </div>
                 {convergence.length === 0 ? (
-                  <p className="text-xs italic text-slate-500">
+                  <p className="text-xs italic text-fg-subtle">
                     No other travelers converging on {toLabel || "this destination"} in this window yet.
                   </p>
                 ) : (
@@ -303,7 +303,7 @@ export function MatchDrawer({
                   type="button"
                   onClick={onLoadMore}
                   disabled={loadingMore}
-                  className="w-full cursor-pointer rounded-xl border border-white/[0.1] bg-obsidian-800 py-2.5 text-xs font-semibold text-white transition-colors hover:border-emerald-500/40 disabled:opacity-60"
+                  className="w-full cursor-pointer rounded-xl border border-tint/[0.1] bg-raised py-2.5 text-xs font-semibold text-fg transition-colors hover:border-emerald-500/40 disabled:opacity-60"
                 >
                   {loadingMore ? "Loading more…" : `Load more (${matches.length} of ${totalMatches})`}
                 </button>
@@ -313,12 +313,12 @@ export function MatchDrawer({
         </div>
 
         {/* Footer CTA */}
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] bg-[#070B14]/90 p-4">
-          <span className="text-xs text-slate-400">Don&apos;t see your exact timing?</span>
+        <div className="flex items-center justify-between gap-3 border-t border-tint/[0.07] bg-canvas/90 p-4">
+          <span className="text-xs text-fg-muted">Don&apos;t see your exact timing?</span>
           <button
             type="button"
             onClick={onHostRoute}
-            className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition-all hover:bg-emerald-400"
+            className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-[#04120c] transition-all hover:bg-emerald-400"
           >
             + Host This Route
           </button>

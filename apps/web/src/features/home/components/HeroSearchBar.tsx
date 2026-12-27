@@ -101,7 +101,7 @@ export function HeroSearchBar({
         <div
           role="tablist"
           aria-label="Search mode"
-          className="inline-flex items-center gap-0.5 rounded-[10px] border border-white/[0.08] bg-[rgba(15,20,25,0.65)] p-1 backdrop-blur-md"
+          className="inline-flex items-center gap-0.5 rounded-[10px] border border-tint/[0.08] bg-canvas/65 p-1 backdrop-blur-md"
         >
           {(["both", "origin", "destination"] as const).map((opt) => {
             const active = mode === opt;
@@ -114,8 +114,8 @@ export function HeroSearchBar({
                 onClick={() => onModeChange(opt)}
                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                   active
-                    ? "bg-white/[0.08] text-white"
-                    : "text-white/55 hover:bg-white/[0.04] hover:text-white/90"
+                    ? "bg-tint/[0.08] text-fg"
+                    : "text-fg/55 hover:bg-tint/[0.04] hover:text-fg/90"
                 }`}
               >
                 {active ? (
@@ -132,12 +132,12 @@ export function HeroSearchBar({
       <form
         onSubmit={onSubmit}
         role="search"
-        className="relative flex flex-col rounded-[16px] border border-white/[0.1] bg-[rgba(16,22,28,0.72)] shadow-[0_24px_60px_-16px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-[16px] lg:flex-row lg:items-stretch"
+        className="relative flex flex-col rounded-[16px] border border-tint/[0.1] bg-surface/75 shadow-[var(--glass-shadow)] backdrop-blur-[16px] lg:flex-row lg:items-stretch"
       >
         {/* FROM segment */}
         {showFrom ? (
           <div
-            className={`relative min-w-0 rounded-t-[15px] px-4 py-4 transition-colors focus-within:bg-white/[0.035] sm:px-4 lg:rounded-l-[15px] lg:rounded-tr-none lg:py-4 ${
+            className={`relative min-w-0 rounded-t-[15px] px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:rounded-l-[15px] lg:rounded-tr-none lg:py-4 ${
               isBoth ? "lg:flex-1 lg:pr-5" : "lg:flex-[2]"
             }`}
           >
@@ -157,9 +157,9 @@ export function HeroSearchBar({
         {/* TO segment (owns divider + overlapping circular Swap button) */}
         {showTo ? (
           <div
-            className={`relative min-w-0 px-4 py-4 transition-colors focus-within:bg-white/[0.035] sm:px-4 lg:py-4 ${
+            className={`relative min-w-0 px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:py-4 ${
               isBoth
-                ? "border-t border-white/[0.08] lg:flex-1 lg:border-t-0 lg:border-l lg:pl-6"
+                ? "border-t border-tint/[0.08] lg:flex-1 lg:border-t-0 lg:border-l lg:pl-6"
                 : "rounded-t-[15px] lg:flex-[2] lg:rounded-l-[15px] lg:rounded-tr-none"
             }`}
           >
@@ -169,7 +169,7 @@ export function HeroSearchBar({
                 onClick={onSwap}
                 title="Swap From and To"
                 aria-label="Swap From and To"
-                className="absolute -top-4 right-4 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] bg-[#0e151e] text-slate-300 shadow-lg shadow-black/40 transition-all hover:border-emerald-500/50 hover:text-emerald-300 active:rotate-180 lg:top-1/2 lg:right-auto lg:-left-4 lg:-translate-y-1/2"
+                className="absolute -top-4 right-4 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-tint/[0.12] bg-raised text-fg-secondary shadow-lg shadow-black/40 transition-all hover:border-emerald-500/50 hover:text-accent-soft active:rotate-180 lg:top-1/2 lg:right-auto lg:-left-4 lg:-translate-y-1/2"
               >
                 <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
@@ -192,9 +192,9 @@ export function HeroSearchBar({
         {/* WHEN segment */}
         <div
           ref={calendarWrapRef}
-          className="relative min-w-0 border-t border-white/[0.08] px-4 py-4 transition-colors focus-within:bg-white/[0.035] sm:px-4 lg:w-[162px] lg:shrink-0 lg:border-t-0 lg:border-l lg:py-4"
+          className="relative min-w-0 border-t border-tint/[0.08] px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:w-[162px] lg:shrink-0 lg:border-t-0 lg:border-l lg:py-4"
         >
-          <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400/90">
+          <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-muted/90">
             When
           </span>
           <button
@@ -205,15 +205,15 @@ export function HeroSearchBar({
             className="flex w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors focus-visible:outline-none"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <svg className="h-4 w-4 shrink-0 text-emerald-400/80" fill="none" stroke="currentColor" strokeWidth={1.85} viewBox="0 0 24 24" aria-hidden>
+              <svg className="h-4 w-4 shrink-0 text-accent/80" fill="none" stroke="currentColor" strokeWidth={1.85} viewBox="0 0 24 24" aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
               </svg>
-              <span className="truncate text-[15px] font-medium text-white">
+              <span className="truncate text-[15px] font-medium text-fg">
                 {selectedDate ? formatShortDate(selectedDate) : "Any date"}
               </span>
             </span>
             {selectedDate ? (
-              <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+              <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-accent-soft">
                 Exact
               </span>
             ) : null}
@@ -221,7 +221,7 @@ export function HeroSearchBar({
         </div>
 
         {/* Search CTA segment */}
-        <div className="flex items-center border-t border-white/[0.08] p-2.5 lg:shrink-0 lg:border-t-0 lg:border-l lg:border-white/[0.08] lg:px-2.5">
+        <div className="flex items-center border-t border-tint/[0.08] p-2.5 lg:shrink-0 lg:border-t-0 lg:border-l lg:border-tint/[0.08] lg:px-2.5">
           <button
             type="submit"
             className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-emerald-500 to-emerald-400 px-5 py-2.5 text-sm font-bold text-[#05130d] shadow-lg shadow-emerald-500/20 transition-all hover:brightness-110 active:scale-[0.98] lg:w-auto"
@@ -235,14 +235,14 @@ export function HeroSearchBar({
       </form>
 
       {inlineError ? (
-        <p role="alert" className="mt-2 ml-1 text-xs text-rose-300">
+        <p role="alert" className="mt-2 ml-1 text-xs text-danger">
           {inlineError}
         </p>
       ) : null}
 
       {/* 3. Quick Test Row (lightweight ghost pills below the bar) */}
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-medium text-slate-500">
+        <span className="font-medium text-fg-subtle">
           {mode === "both"
             ? "Quick test:"
             : mode === "origin"
@@ -261,10 +261,10 @@ export function HeroSearchBar({
               key={label}
               type="button"
               onClick={() => onQuickPill(pill)}
-              className={`cursor-pointer rounded-full border border-white/[0.09] bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300 transition-colors active:scale-95 ${
+              className={`cursor-pointer rounded-full border border-tint/[0.09] bg-tint/[0.03] px-3 py-1 text-xs font-medium text-fg-secondary transition-colors active:scale-95 ${
                 pill.amber
-                  ? "hover:border-amber-500/45 hover:bg-white/[0.06] hover:text-amber-300"
-                  : "hover:border-emerald-500/45 hover:bg-white/[0.06] hover:text-emerald-300"
+                  ? "hover:border-amber-500/45 hover:bg-tint/[0.06] hover:text-warning"
+                  : "hover:border-emerald-500/45 hover:bg-tint/[0.06] hover:text-accent-soft"
               }`}
             >
               {label}
