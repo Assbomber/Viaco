@@ -191,10 +191,8 @@ func (in CreateTripInput) Validate(today Date) map[string]string {
 		errs["cover_image_key"] = fmt.Sprintf("must be at most %d characters", MaxCoverImageKeyLen)
 	}
 
-	switch {
-	case len(in.Itinerary) == 0:
-		errs["itinerary"] = "must have at least 1 item"
-	case len(in.Itinerary) > MaxItineraryItems:
+	// The itinerary is optional: none, or up to MaxItineraryItems rows.
+	if len(in.Itinerary) > MaxItineraryItems {
 		errs["itinerary"] = fmt.Sprintf("must have at most %d items", MaxItineraryItems)
 	}
 	for i, it := range in.Itinerary {

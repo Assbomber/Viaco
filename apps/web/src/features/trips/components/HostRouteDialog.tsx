@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
+import { Modal } from "@/components/ui/Modal";
 import { ApiError } from "@/lib/api/client";
 import { createTrip, uploadTripCover } from "../api";
-import { ACCEPTED_IMAGE_TYPES, ImageError, prepareCoverImage } from "../lib/image";
+import { ImageError, prepareCoverImage, type PreparedImage } from "../lib/image";
+import { CoverImageField, type CoverState } from "./CoverImageField";
 import { CURRENCIES, currencySymbol, formatMinorUnits, minorUnitDigits, toMinorUnits } from "../lib/money";
 import { addDays, alignStopDates, minDuration, nextStopDates } from "../lib/tripDates";
 import { TRIP_RULES } from "../lib/tripRules";
@@ -58,13 +61,6 @@ const EMPTY_FORM: FormState = {
   summary: "",
 };
 
-/** Cover photo: processed and uploaded as soon as it is picked. */
-type CoverState =
-  | { status: "empty" }
-  | { status: "uploading"; previewUrl: string }
-  | { status: "ready"; previewUrl: string; key: string }
-  | { status: "error"; message: string };
-
 /**
  * Field errors keyed by API field name; itinerary rows use `row:<id>.title`
  * and destination rows `dest:<id>.city_id` / `dest:<id>.arrival_date`.
@@ -100,11 +96,10 @@ interface HostRouteDialogProps {
 
 /**
  * "Host a Live Route" form: publishes a trip with `POST /v1/trips`.
- * Native <dialog> gives focus trapping, Escape to close and an inert page.
+ * Built on the shared Modal (native <dialog>: focus trap, Escape, inert page).
  * A cancelled draft is kept until it is published.
  */
 export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: HostRouteDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
 
@@ -124,11 +119,10 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [cover, setCover] = useState<CoverState>({ status: "empty" });
-  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const coverUploadRef = useRef<AbortController | null>(null);
 
   // Free the preview's object URL when it is replaced or the dialog unmounts.
-  const previewUrl = cover.status === "uploading" || cover.status === "ready" ? cover.previewUrl : null;
+  const previewUrl = cover.status === "uploading" || cover.status === "ready" ? cover.photo.previewUrl : null;
   useEffect(() => {
     if (!previewUrl) return;
     return () => URL.revokeObjectURL(previewUrl);
@@ -139,15 +133,22 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
   // dialog opens, never while rendering: the header is prerendered on the server.
   const [dateBounds, setDateBounds] = useState<{ min: string; max: string } | null>(null);
 
+  // After a failed publish, bring the first problem into view (the actions are
+  // pinned below the form, so it may be scrolled away): focus the first invalid
+  // field, else show the form-level message.
+  const [revealRequest, setRevealRequest] = useState(0);
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      setDateBounds({ min: localDate(0), max: localDate(MAX_DAYS_OUT) });
-      dialog.showModal();
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+    if (revealRequest === 0) return;
+    const form = document.getElementById(id("form"));
+    const target =
+      form?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? form?.querySelector<HTMLElement>('[role="alert"]');
+    if (!target) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+    if (target.matches("input, select, textarea")) target.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- id() is stable for this instance
+  }, [revealRequest]);
+  const revealProblem = () => setRevealRequest((n) => n + 1);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -245,32 +246,64 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
     setRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, ...patch } : r)));
   };
 
+  // "Add day" puts the cursor in the new row's title once it is on screen.
+  const focusRowId = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusRowId.current === null) return;
+    document.getElementById(id(`row-${focusRowId.current}-title`))?.focus();
+    focusRowId.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- id() is stable for this instance
+  }, [rows]);
+  const addRow = () => {
+    const row = newRow();
+    focusRowId.current = row.id;
+    setRows((rs) => [...rs, row]);
+  };
+
   const removeRow = (rowId: number) => {
     setRows((rs) => (rs.length === 1 ? [newRow()] : rs.filter((r) => r.id !== rowId)));
     clearError(`row:${rowId}.title`, `row:${rowId}.description`);
   };
 
-  const handleCoverPicked = async (file: File | undefined) => {
-    if (!file) return;
+  const handleCoverPicked = async (file: File) => {
     coverUploadRef.current?.abort();
     const controller = new AbortController();
     coverUploadRef.current = controller;
     clearError("cover_image_key");
+    setCover({ status: "processing" });
 
-    let blob: Blob;
+    let prepared: PreparedImage;
     try {
-      blob = await prepareCoverImage(file);
+      prepared = await prepareCoverImage(file);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setCover({ status: "error", message: err instanceof ImageError ? err.message : "Couldn't read that photo." });
       return;
     }
     if (controller.signal.aborted) return;
 
-    const preview = URL.createObjectURL(blob);
-    setCover({ status: "uploading", previewUrl: preview });
+    const { blob } = prepared;
+    const previewUrl = URL.createObjectURL(blob);
+    // Decode before showing, so the thumbnail appears with the box, not a beat later.
+    const decoder = new Image();
+    decoder.src = previewUrl;
+    await decoder.decode().catch(() => {});
+    if (controller.signal.aborted) {
+      URL.revokeObjectURL(previewUrl);
+      return;
+    }
+    const photo = {
+      previewUrl,
+      width: prepared.width,
+      height: prepared.height,
+      bytes: blob.size,
+      originalBytes: prepared.originalBytes,
+      type: blob.type === "image/webp" ? "WebP" : "JPEG",
+    };
+    setCover({ status: "uploading", photo });
     try {
       const key = await uploadTripCover(blob, controller.signal);
-      if (!controller.signal.aborted) setCover({ status: "ready", previewUrl: preview, key });
+      if (!controller.signal.aborted) setCover({ status: "ready", photo, key });
     } catch (err) {
       if (controller.signal.aborted) return;
       if (err instanceof ApiError && err.status === 401) onUnauthorized();
@@ -334,8 +367,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
       errs.cost_per_seat_minor = `Enter a cost per seat of at least ${currencySymbol(form.currency)}1`;
     if (!form.summary.trim()) errs.summary = "Add a short summary of the trip";
 
-    const filledRows = rows.filter((r) => r.title.trim() || r.description.trim());
-    if (filledRows.length === 0) errs[`row:${rows[0].id}.title`] = "Add at least one itinerary item";
+    // The itinerary is optional; a row with a description needs a title.
     for (const row of rows) {
       if (!row.title.trim() && row.description.trim()) errs[`row:${row.id}.title`] = "Give this row a title";
     }
@@ -349,7 +381,10 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
 
     const clientErrors = validate();
     setErrors(clientErrors);
-    if (Object.keys(clientErrors).length > 0) return;
+    if (Object.keys(clientErrors).length > 0) {
+      revealProblem();
+      return;
+    }
 
     // The API drops blank rows and reports errors by index in what remains.
     const sentRows = rows.filter((r) => r.title.trim() || r.description.trim());
@@ -403,6 +438,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
       } else {
         setFormError("Something went wrong publishing your route. Please try again.");
       }
+      revealProblem();
     } finally {
       setSubmitting(false);
     }
@@ -428,37 +464,48 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
   );
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={id("title")}
+    <Modal
+      open={open}
       onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border border-white/[0.08] bg-obsidian-800 p-0 text-slate-50 shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm"
-    >
-      <form onSubmit={handleSubmit} noValidate className="space-y-6 p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={id("title")} className="font-display text-2xl font-bold text-white">
-              Host a Live Route
-            </h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Publish your leg to the radar &amp; traveler calendar immediately.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-m-1.5 cursor-pointer rounded-lg p-2.5 text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white"
-          >
-            <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+      onOpen={() => setDateBounds({ min: localDate(0), max: localDate(MAX_DAYS_OUT) })}
+      title="Host a Live Route"
+      description="Publish your leg to the radar & traveler calendar immediately."
+      icon={
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
+          <circle cx="6" cy="18" r="2.2" />
+          <circle cx="18" cy="6" r="2.2" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M8 17.5c4-.5 3-5.5 5-8s3-1.5 3-1.5" />
+        </svg>
+      }
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary px-5 py-3 text-base">
+            Cancel
           </button>
-        </div>
-
+          <button
+            type="submit"
+            form={id("form")}
+            disabled={submitting || cover.status === "uploading" || cover.status === "processing"}
+            aria-busy={submitting}
+            className="btn btn-primary px-5 py-3 text-base font-bold sm:px-6"
+          >
+            {submitting ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" aria-hidden />
+            ) : null}
+            {submitting ? (
+              "Publishing…"
+            ) : cover.status === "uploading" || cover.status === "processing" ? (
+              "Uploading photo…"
+            ) : (
+              <>
+                Publish<span className="hidden sm:inline"> Live on Radar</span>
+              </>
+            )}
+          </button>
+        </>
+      }
+    >
+      <form id={id("form")} onSubmit={handleSubmit} noValidate className="space-y-6">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="From City" htmlFor={id("origin")} error={errors.origin_city_id}>
             <CityPicker
@@ -481,7 +528,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
               min={dateBounds?.min}
               max={dateBounds?.max}
               onChange={(e) => changeDeparture(e.target.value)}
-              className={`${inputClass} [color-scheme:dark]`}
+              className={inputClass}
               {...errorProps("departure_date", id("date"))}
             />
           </Field>
@@ -507,7 +554,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
           <Field
             label={
               <>
-                Trip Duration <span className="font-normal text-slate-500">(days)</span>
+                Trip Duration <span className="font-normal text-fg-subtle">(days)</span>
               </>
             }
             htmlFor={id("duration")}
@@ -578,7 +625,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
             <Field
               label={
                 <>
-                  Est. Cost Split (<span className="text-emerald-400">{form.currency}</span>) / seat
+                  Est. Cost Split (<span className="text-accent-soft">{form.currency}</span>) / seat
                 </>
               }
               htmlFor={id("cost")}
@@ -586,7 +633,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
             >
               <div className="relative">
                 <span
-                  className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold text-emerald-400"
+                  className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold text-accent"
                   aria-hidden
                 >
                   {currencySymbol(form.currency)}
@@ -603,99 +650,34 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
                     set("cost", e.target.value);
                     clearError("cost_per_seat_minor");
                   }}
-                  className={`${inputClass} pl-14 [color-scheme:dark]`}
+                  className={`${inputClass} pl-14`}
                   {...errorProps("cost_per_seat_minor", id("cost"))}
                 />
               </div>
             </Field>
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-4 border-t border-white/[0.07] pt-4 text-sm">
-            <span className="text-slate-400">
+          <div className="mt-5 flex items-center justify-between gap-4 border-t border-tint/[0.07] pt-4 text-sm">
+            <span className="text-fg-muted">
               Total Trip Estimate ({seatsValid ? seats + 1 : "–"} seats incl. host)
             </span>
-            <span className="font-semibold text-emerald-400" aria-live="polite">
+            <span className="font-semibold text-accent-soft" aria-live="polite">
               {totalMinor !== null ? formatMinorUnits(totalMinor, form.currency) : "—"}
             </span>
           </div>
         </div>
 
-        <div className={panelClass}>
-          <p className="text-sm font-semibold text-white">
-            Trip Cover Image <span className="font-normal text-slate-500">(Optional)</span>
-          </p>
-          <p className="mt-0.5 text-sm text-slate-400">Attach a destination or vehicle photo to display in Trip Details.</p>
-          <input
-            ref={coverInputRef}
-            id={id("cover")}
-            type="file"
-            accept={ACCEPTED_IMAGE_TYPES.join(",")}
-            className="sr-only"
-            onChange={(e) => {
-              void handleCoverPicked(e.target.files?.[0]);
-              e.target.value = ""; // allow picking the same file again
-            }}
-          />
-
-          {cover.status === "uploading" || cover.status === "ready" ? (
-            <div className="relative mt-4 overflow-hidden rounded-2xl border border-white/[0.08]">
-              {/* Local object URL preview; next/image can't optimise blob: URLs. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cover.previewUrl} alt="Trip cover preview" className="h-48 w-full object-cover" />
-              {cover.status === "uploading" ? (
-                <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/55 text-sm font-medium text-white">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
-                  Uploading photo…
-                </div>
-              ) : null}
-              <div className="absolute top-3 right-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => coverInputRef.current?.click()}
-                  disabled={cover.status === "uploading"}
-                  className="cursor-pointer rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-black/75 disabled:opacity-50"
-                >
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  onClick={removeCover}
-                  className="cursor-pointer rounded-lg bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-rose-500/80"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => coverInputRef.current?.click()}
-              aria-describedby={errors.cover_image_key || cover.status === "error" ? id("cover-error") : undefined}
-              className="mt-4 flex w-full cursor-pointer items-center justify-center gap-4 rounded-2xl border border-dashed border-white/[0.12] px-4 py-6 text-left transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/[0.04]"
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24" aria-hidden>
-                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                  <circle cx="8.5" cy="10" r="1.5" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 16l-5-5-6 6-2-2-5 5" />
-                </svg>
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-white">Click to attach a trip photo</span>
-                <span className="block text-sm text-slate-400">JPG, PNG, or WebP</span>
-              </span>
-            </button>
-          )}
-          <FieldError
-            id={id("cover-error")}
-            message={errors.cover_image_key ?? (cover.status === "error" ? cover.message : undefined)}
-          />
-        </div>
+        <CoverImageField
+          id={id("cover")}
+          cover={cover}
+          error={errors.cover_image_key}
+          onPick={(file) => void handleCoverPicked(file)}
+          onRemove={removeCover}
+        />
 
         <Field label="Trip Summary" htmlFor={id("summary")} error={errors.summary}>
-          <textarea
+          <AutoGrowTextarea
             id={id("summary")}
-            rows={2}
             maxLength={MAX_SUMMARY}
             placeholder="Leaving early morning, splitting fuel and highway tolls equally. Good music and photo stops welcome!"
             value={form.summary}
@@ -703,7 +685,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
               set("summary", e.target.value);
               clearError("summary");
             }}
-            className={`${inputClass} resize-y`}
+            className={`${inputClass} min-h-[4.75rem] max-h-56`}
             {...errorProps("summary", id("summary"))}
           />
         </Field>
@@ -711,82 +693,88 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
         <div className={panelClass}>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-white">Trip Itinerary &amp; Item Descriptions</p>
-              <p className="mt-0.5 text-sm text-slate-400">Add each day or stop as its own row with its description right beside it.</p>
+              <p className="text-sm font-semibold text-fg">
+                Trip Itinerary <span className="font-normal text-fg-subtle">(Optional)</span>
+              </p>
+              <p className="mt-0.5 text-sm text-fg-muted">Plan it day by day or stop by stop, in order.</p>
             </div>
             <button
               type="button"
-              onClick={() => setRows((rs) => [...rs, newRow()])}
+              onClick={addRow}
               disabled={rows.length >= MAX_ROWS}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-sm font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-sm font-semibold text-accent-soft transition-colors hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
                 <path strokeLinecap="round" d="M12 5v14M5 12h14" />
               </svg>
-              Add Row
+              Add day
             </button>
           </div>
 
-          <div className="mt-4 hidden grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2.5rem] gap-3 px-2 text-xs font-semibold tracking-wider text-slate-500 sm:grid">
-            <span>ITINERARY ITEM</span>
-            <span>ITEM DESCRIPTION</span>
-          </div>
-
-          <ol className="mt-2 space-y-3">
+          {/* A timeline: numbered dots joined by a line, each with its title and plan. */}
+          <ol className="mt-5">
             {rows.map((row, index) => {
               const titleId = id(`row-${row.id}-title`);
               const descId = id(`row-${row.id}-desc`);
               const titleKey = `row:${row.id}.title`;
               const descKey = `row:${row.id}.description`;
+              const last = index === rows.length - 1;
               return (
-                <li key={row.id} className="rounded-2xl border border-white/[0.07] bg-obsidian-850 p-3 sm:p-4">
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 sm:grid-cols-[auto_minmax(0,2fr)_minmax(0,3fr)_auto]">
-                    <span className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-xs font-semibold text-emerald-300">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <label htmlFor={titleId} className="sr-only">
-                        Itinerary item {index + 1}
-                      </label>
-                      <input
-                        id={titleId}
-                        maxLength={MAX_ROW_TITLE}
-                        placeholder={`Day ${index + 1}: Early Departure`}
-                        value={row.title}
-                        onChange={(e) => {
-                          updateRow(row.id, { title: e.target.value });
-                          clearError(titleKey);
-                        }}
-                        className={`${inputClass} py-2.5 font-semibold`}
-                        {...errorProps(titleKey, titleId)}
-                      />
-                      <FieldError id={`${titleId}-error`} message={errors[titleKey]} />
+                <li key={row.id} className={`relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 ${last ? "" : "pb-6"}`}>
+                  {!last ? (
+                    <span aria-hidden className="absolute top-11 bottom-1 left-4 w-px -translate-x-1/2 bg-emerald-500/30" />
+                  ) : null}
+                  <span
+                    aria-hidden
+                    className="mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 font-mono text-xs font-semibold text-accent-soft"
+                  >
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <label htmlFor={titleId} className="sr-only">
+                          Itinerary item {index + 1} title
+                        </label>
+                        <input
+                          id={titleId}
+                          maxLength={MAX_ROW_TITLE}
+                          placeholder={`Day ${index + 1}: Early departure`}
+                          value={row.title}
+                          onChange={(e) => {
+                            updateRow(row.id, { title: e.target.value });
+                            clearError(titleKey);
+                          }}
+                          className={`${inputClass} py-2.5 font-semibold`}
+                          {...errorProps(titleKey, titleId)}
+                        />
+                        <FieldError id={`${titleId}-error`} message={errors[titleKey]} />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.id)}
+                        aria-label={`Remove itinerary item ${index + 1}`}
+                        className="-mr-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-fg-subtle transition-colors hover:bg-rose-500/10 hover:text-danger sm:mr-0"
+                      >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeRow(row.id)}
-                      aria-label={`Remove itinerary item ${index + 1}`}
-                      className="order-last mt-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition-colors hover:border-rose-400/40 hover:text-rose-300 sm:order-none sm:col-start-4 sm:row-start-1"
-                    >
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                    <div className="col-span-3 sm:col-span-1 sm:col-start-3 sm:row-start-1">
+                    <div className="sm:pr-[3.25rem]">
                       <label htmlFor={descId} className="sr-only">
-                        Description for item {index + 1}
+                        Itinerary item {index + 1} description
                       </label>
-                      <textarea
+                      <AutoGrowTextarea
                         id={descId}
-                        rows={2}
                         maxLength={MAX_ROW_DESC}
-                        placeholder="6:00 AM meetup at central hub with a scenic breakfast stop en route."
+                        placeholder="What's planned: meetup time and place, stops, stays…"
                         value={row.description}
                         onChange={(e) => {
                           updateRow(row.id, { description: e.target.value });
                           clearError(descKey);
                         }}
-                        className={`${inputClass} resize-y py-2.5`}
+                        className={`${inputClass} min-h-24 max-h-56 py-2.5`}
                         {...errorProps(descKey, descId)}
                       />
                       <FieldError id={`${descId}-error`} message={errors[descKey]} />
@@ -799,7 +787,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
         </div>
 
         {formError || otherErrors.length > 0 ? (
-          <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-danger">
             {formError ? <p>{formError}</p> : null}
             {otherErrors.map(([key, message]) => (
               <p key={key}>
@@ -809,27 +797,7 @@ export function HostRouteDialog({ open, onClose, onPublished, onUnauthorized }: 
           </div>
         ) : null}
 
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-xl px-5 py-3 text-base font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={submitting || cover.status === "uploading"}
-            aria-busy={submitting}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-emerald-400 px-6 py-3 text-base font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:bg-emerald-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? (
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-900" aria-hidden />
-            ) : null}
-            {submitting ? "Publishing…" : "Publish Live on Radar"}
-          </button>
-        </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }

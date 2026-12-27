@@ -12,7 +12,7 @@ const NAV_LINKS = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-white/[0.06] bg-obsidian-900/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 h-16 border-b border-tint/[0.06] bg-canvas/85 backdrop-blur-xl">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-emerald-500 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950"
@@ -28,7 +28,7 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-400 transition-colors hover:bg-white/[0.05] hover:text-white"
+              className="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors hover:bg-tint/[0.05] hover:text-fg"
             >
               {link.label}
             </Link>

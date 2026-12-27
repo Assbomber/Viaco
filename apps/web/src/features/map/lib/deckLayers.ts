@@ -29,6 +29,10 @@ export interface DotRenderPoint {
 
 export interface BuildDeckLayersParams {
   palette: MapPalette;
+  /** Strand and dot colour under the pointer. */
+  hoverColor: RGB;
+  /** Fill of the city hub dots. */
+  hubFill: RGB;
   /** Map layer the routes are drawn under (the first label layer). */
   beforeId?: string;
   hoveredRouteId: string | null;
@@ -50,6 +54,8 @@ export interface BuildDeckLayersParams {
  */
 export function buildDeckLayers({
   palette,
+  hoverColor,
+  hubFill,
   beforeId,
   hoveredRouteId,
   hoveredStrandId,
@@ -90,10 +96,10 @@ export function buildDeckLayers({
       data: strandPaths,
       pickable: true,
       autoHighlight: true,
-      highlightColor: [255, 255, 255, 200],
+      highlightColor: [...hoverColor, 200],
       getPath: (d) => d.path,
       getColor: (d) => {
-        if (d.strandId === hoveredStrandId) return [255, 255, 255, 255];
+        if (d.strandId === hoveredStrandId) return [...hoverColor, 255];
         const [cA, cB] = getTierColors(d.tier, palette);
         const rgb = lerpRgb(cA, cB, d.bundleFrac);
         if (d.id === hoveredRouteId) return [...rgb, 215];
@@ -114,7 +120,7 @@ export function buildDeckLayers({
       billboard: true,
       onHover: handleRoutePick,
       updateTriggers: {
-        getColor: [hoveredRouteId, hoveredStrandId],
+        getColor: [hoveredRouteId, hoveredStrandId, palette, hoverColor],
         getWidth: [hoveredStrandId],
       },
     })
@@ -129,7 +135,7 @@ export function buildDeckLayers({
       getRadius: (d) => (d.isHovered ? 110000 : d.tier === "light" ? 80000 : 62000),
       radiusMinPixels: 4.5,
       radiusMaxPixels: 9.5,
-      getFillColor: (d) => (d.isHovered ? [255, 255, 255, 160] : [...d.color, 90]),
+      getFillColor: (d) => (d.isHovered ? [...hoverColor, 160] : [...d.color, 90]),
     }),
     new ScatterplotLayer<DotRenderPoint, InMap>({
       beforeId,
@@ -181,7 +187,7 @@ export function buildDeckLayers({
       radiusMaxPixels: 7.5,
       stroked: true,
       lineWidthMinPixels: 1.5,
-      getFillColor: [240, 249, 255, 245],
+      getFillColor: [...hubFill, 245],
       getLineColor: [...palette.node, 255],
       onHover: (info: PickingInfo<CityHub>) => {
         if (!info.object) {

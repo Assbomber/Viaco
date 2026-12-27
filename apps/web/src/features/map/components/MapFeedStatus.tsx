@@ -33,7 +33,7 @@ export function MapFeedStatus({ className = "" }: { className?: string }) {
   return (
     <div
       role="status"
-      className={`pointer-events-auto flex items-center gap-2 rounded-full border border-white/[0.08] bg-obsidian-900/85 px-3.5 py-1.5 text-[11px] text-slate-300 shadow-lg backdrop-blur-md ${className}`}
+      className={`pointer-events-auto flex items-center gap-2 rounded-full border border-tint/[0.08] bg-canvas/85 px-3.5 py-1.5 text-[11px] text-fg-secondary shadow-lg backdrop-blur-md ${className}`}
     >
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
       <span>{message}</span>
@@ -41,7 +41,7 @@ export function MapFeedStatus({ className = "" }: { className?: string }) {
         <button
           type="button"
           onClick={() => void loadRoutes()}
-          className="cursor-pointer rounded-full px-1.5 font-semibold text-emerald-300 transition-colors hover:text-emerald-200"
+          className="cursor-pointer rounded-full px-1.5 font-semibold text-accent-soft transition-colors hover:text-accent-soft"
         >
           Retry
         </button>

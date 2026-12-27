@@ -118,8 +118,8 @@ export function SearchCityInput({
         htmlFor={id}
         className={
           isBar
-            ? "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400/90"
-            : "mb-0.5 ml-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
+            ? "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-muted/90"
+            : "mb-0.5 ml-2 block text-[10px] font-semibold uppercase tracking-wider text-fg-muted"
         }
       >
         {label}
@@ -128,7 +128,7 @@ export function SearchCityInput({
         {isBar ? (
           <svg
             aria-hidden
-            className="h-4 w-4 shrink-0 text-emerald-400/80"
+            className="h-4 w-4 shrink-0 text-accent/80"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.85}
@@ -169,15 +169,15 @@ export function SearchCityInput({
           onKeyDown={onKeyDown}
           className={
             isBar
-              ? "w-full min-w-0 bg-transparent p-0 text-[15px] font-medium text-white placeholder-white/35 outline-none focus:outline-none focus-visible:outline-none"
-              : "w-full rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-sm text-white placeholder-slate-500 transition-colors outline-none hover:bg-white/[0.07] focus:border-emerald-500/70 focus:bg-slate-900/90 focus:outline-none focus-visible:outline-none"
+              ? "w-full min-w-0 bg-transparent p-0 text-[15px] font-medium text-fg placeholder-white/35 outline-none focus:outline-none focus-visible:outline-none"
+              : "w-full rounded-xl border border-tint/[0.08] bg-tint/[0.04] px-3 py-2 text-sm text-fg placeholder-fg-subtle transition-colors outline-none hover:bg-tint/[0.07] focus:border-emerald-500/70 focus:bg-canvas/90 focus:outline-none focus-visible:outline-none"
           }
         />
       </div>
 
       {expanded ? (
         <div
-          className={`absolute top-full right-0 left-0 z-50 overflow-hidden rounded-xl border border-white/[0.12] bg-[#0a101d]/95 shadow-2xl shadow-black/60 backdrop-blur-xl ${
+          className={`absolute top-full right-0 left-0 z-50 overflow-hidden rounded-xl border border-tint/[0.12] bg-surface/95 shadow-2xl shadow-black/60 backdrop-blur-xl ${
             isBar ? "mt-4 min-w-[230px]" : "mt-2"
           }`}
         >
@@ -194,24 +194,24 @@ export function SearchCityInput({
                 }}
                 onMouseEnter={() => setActive(i)}
                 className={`cursor-pointer px-3 py-2 text-xs transition-colors ${
-                  i === active ? "bg-emerald-500/15 text-white" : "text-slate-200"
+                  i === active ? "bg-emerald-500/15 text-fg" : "text-fg-soft"
                 }`}
               >
-                <span className="font-semibold text-white">{city.name}</span>
-                <span className="text-slate-400"> · {cityPlace(city)}</span>
+                <span className="font-semibold text-fg">{city.name}</span>
+                <span className="text-fg-muted"> · {cityPlace(city)}</span>
               </li>
             ))}
           </ul>
           {results.status === "loading" && cities.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-slate-400">Searching…</p>
+            <p className="px-3 py-2 text-xs text-fg-muted">Searching…</p>
           ) : results.status === "error" ? (
-            <p role="alert" className="px-3 py-2 text-xs text-rose-300">
+            <p role="alert" className="px-3 py-2 text-xs text-danger">
               Couldn&apos;t search cities.
             </p>
           ) : results.status === "done" && cities.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-slate-400">No city matches &ldquo;{query}&rdquo;.</p>
+            <p className="px-3 py-2 text-xs text-fg-muted">No city matches &ldquo;{query}&rdquo;.</p>
           ) : null}
-          <p className="border-t border-white/[0.06] px-3 py-1 text-[10px] text-slate-500">
+          <p className="border-t border-tint/[0.06] px-3 py-1 text-[10px] text-fg-subtle">
             City data © GeoNames (CC BY 4.0)
           </p>
         </div>

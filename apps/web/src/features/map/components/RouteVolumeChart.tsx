@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import * as echarts from "echarts";
-import { PALETTE as palette } from "../lib/palettes";
+import { useResolvedTheme } from "@/lib/theme/themeStore";
+import { MAP_THEMES } from "../lib/mapThemes";
+import { tierHex } from "../lib/palettes";
 import { useMapStore } from "../store/useMapStore";
 
 interface ChartDatum {
@@ -23,6 +25,7 @@ export function RouteVolumeChart() {
   const tierFilter = useMapStore((s) => s.tierFilter);
   const drawerOpen = useMapStore((s) => s.drawerOpen);
   const flyToRoute = useMapStore((s) => s.flyToRoute);
+  const themeName = useResolvedTheme();
 
   const sampledRoutes = useMemo(() => {
     const active =
@@ -77,14 +80,19 @@ export function RouteVolumeChart() {
     const instance = chartRef.current;
     if (!instance) return;
 
+    // Canvas can't use CSS classes: read the theme's tokens instead.
+    const css = getComputedStyle(document.documentElement);
+    const token = (name: string) => css.getPropertyValue(name).trim();
+    const palette = MAP_THEMES[themeName].routes;
+
     instance.setOption({
       backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "rgba(7, 11, 20, 0.94)",
-        borderColor: "rgba(52, 211, 153, 0.35)",
-        textStyle: { color: "#F8FAFC", fontSize: 11 },
+        backgroundColor: token("--raised"),
+        borderColor: token("--glass-border"),
+        textStyle: { color: token("--fg"), fontSize: 11 },
         formatter: (params: unknown) => {
           const list = Array.isArray(params) ? params : [params];
           const first = list[0] as { name?: string; value?: number } | undefined;
@@ -102,7 +110,7 @@ export function RouteVolumeChart() {
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: {
-          color: "#F8FAFC",
+          color: token("--fg-soft"),
           fontSize: 10,
           fontFamily: "JetBrains Mono, monospace",
         },
@@ -115,7 +123,7 @@ export function RouteVolumeChart() {
           label: {
             show: true,
             position: "right",
-            color: "#94A3B8",
+            color: token("--fg-muted"),
             fontSize: 9,
             fontFamily: "JetBrains Mono, monospace",
           },
@@ -124,28 +132,23 @@ export function RouteVolumeChart() {
             routeId: route.id,
             itemStyle: {
               borderRadius: [0, 6, 6, 0],
-              color:
-                route.tier === "heavy"
-                  ? palette.hexHeavy
-                  : route.tier === "medium"
-                    ? palette.hexMedium
-                    : palette.hexLight,
+              color: tierHex(route.tier, palette),
             },
           })),
         },
       ],
     });
-  }, [sampledRoutes]);
+  }, [sampledRoutes, themeName]);
 
   return (
     <section>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Travelers per Route
         </span>
-        <span className="text-[10px] text-[#94A3B8]/75">Click bar to fly</span>
+        <span className="text-[10px] text-fg-muted/75">Click bar to fly</span>
       </div>
-      <div className="rounded-xl border border-[#1E293B]/80 bg-[#070B14]/75 p-2">
+      <div className="rounded-xl border border-line/80 bg-canvas/75 p-2">
         <div ref={containerRef} className="h-44 w-full" />
       </div>
     </section>

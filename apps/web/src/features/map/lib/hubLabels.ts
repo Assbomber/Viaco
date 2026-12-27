@@ -15,7 +15,7 @@ export const HUB_LABEL_LAYER_ID = "viaco-hub-labels";
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** Add the hub source and label layer. Call on every style load (a new style drops them). */
-export function addHubLabels(map: MapLibreMap): void {
+export function addHubLabels(map: MapLibreMap, colors: { text: string; halo: string }): void {
   if (!map.getSource(SOURCE_ID)) map.addSource(SOURCE_ID, { type: "geojson", data: EMPTY });
   if (map.getLayer(HUB_LABEL_LAYER_ID)) return;
   map.addLayer({
@@ -37,12 +37,19 @@ export function addHubLabels(map: MapLibreMap): void {
       "symbol-sort-key": ["-", 0, ["get", "throughput"]],
     },
     paint: {
-      "text-color": "#ececef",
-      "text-halo-color": "rgba(14, 14, 15, 0.9)",
+      "text-color": colors.text,
+      "text-halo-color": colors.halo,
       "text-halo-width": 1.4,
       "text-halo-blur": 0.4,
     },
   });
+}
+
+/** Recolour the hub names (theme change). */
+export function setHubLabelColors(map: MapLibreMap, colors: { text: string; halo: string }): void {
+  if (!map.getLayer(HUB_LABEL_LAYER_ID)) return;
+  map.setPaintProperty(HUB_LABEL_LAYER_ID, "text-color", colors.text);
+  map.setPaintProperty(HUB_LABEL_LAYER_ID, "text-halo-color", colors.halo);
 }
 
 /** Show these hubs' names, or none when `visible` is false. */

@@ -27,7 +27,7 @@ export function SegmentedControl<T extends string | number>({
   return (
     <div
       role="group"
-      className={`flex items-center rounded-xl border border-[#1E293B]/80 bg-[#070B14]/85 p-0.5 ${className}`}
+      className={`flex items-center rounded-xl border border-line/80 bg-canvas/85 p-0.5 ${className}`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -40,8 +40,8 @@ export function SegmentedControl<T extends string | number>({
             onClick={() => onChange(option.value)}
             className={`${paddingClass} rounded-lg font-medium transition-all cursor-pointer ${
               active
-                ? "border border-[#34D399]/45 bg-[#34D399]/15 font-semibold text-[#F8FAFC] shadow-[0_0_12px_rgba(34,211,238,0.12)]"
-                : "border border-transparent text-[#94A3B8] hover:text-[#F8FAFC]"
+                ? "border border-emerald-400/45 bg-emerald-400/15 font-semibold text-fg shadow-[0_0_12px_rgba(34,211,238,0.12)]"
+                : "border border-transparent text-fg-muted hover:text-fg"
             }`}
           >
             {option.label}

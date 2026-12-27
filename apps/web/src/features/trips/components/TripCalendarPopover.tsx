@@ -169,18 +169,18 @@ export function TripCalendarPopover({
           ? { top: coords.top, left: coords.left, maxHeight: coords.maxHeight }
           : { opacity: 0, pointerEvents: "none" }
       }
-      className="fixed z-50 w-[calc(100vw-1.5rem)] max-w-[390px] overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0a101d]/95 p-4 text-slate-200 shadow-2xl shadow-black/75 backdrop-blur-2xl"
+      className="fixed z-50 w-[calc(100vw-1.5rem)] max-w-[390px] overflow-y-auto rounded-2xl border border-tint/[0.12] bg-surface/95 p-4 text-fg-soft shadow-2xl shadow-black/75 backdrop-blur-2xl"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+      <div className="flex items-center justify-between gap-2 border-b border-tint/[0.08] pb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="font-display text-base font-bold text-white">{monthTitle}</h3>
-            <span className="truncate rounded-full border border-white/[0.08] bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+            <h3 className="font-display text-base font-bold text-fg">{monthTitle}</h3>
+            <span className="truncate rounded-full border border-tint/[0.08] bg-tint/[0.06] px-2 py-0.5 text-[10px] font-semibold text-fg-secondary">
               {routeContext}
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] text-fg-muted">
             Pick an exact date or leave empty for any upcoming date
           </p>
         </div>
@@ -190,7 +190,7 @@ export function TripCalendarPopover({
             disabled={isCurrentMonth}
             onClick={() => moveMonth(-1)}
             aria-label="Previous month"
-            className="cursor-pointer rounded-lg border border-white/[0.08] bg-white/[0.05] p-1.5 text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white disabled:pointer-events-none disabled:opacity-30"
+            className="cursor-pointer rounded-lg border border-tint/[0.08] bg-tint/[0.05] p-1.5 text-fg-secondary transition-colors hover:bg-tint/[0.12] hover:text-fg disabled:pointer-events-none disabled:opacity-30"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -200,7 +200,7 @@ export function TripCalendarPopover({
             type="button"
             onClick={() => moveMonth(1)}
             aria-label="Next month"
-            className="cursor-pointer rounded-lg border border-white/[0.08] bg-white/[0.05] p-1.5 text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white"
+            className="cursor-pointer rounded-lg border border-tint/[0.08] bg-tint/[0.05] p-1.5 text-fg-secondary transition-colors hover:bg-tint/[0.12] hover:text-fg"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -210,7 +210,7 @@ export function TripCalendarPopover({
       </div>
 
       {/* Tier legend */}
-      <div className="flex items-center justify-between py-2.5 text-[10px] text-slate-400">
+      <div className="flex items-center justify-between py-2.5 text-[10px] text-fg-muted">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-400" /> Exact
@@ -222,11 +222,11 @@ export function TripCalendarPopover({
             <span className="h-2 w-2 rounded-full bg-violet-400" /> Destination
           </span>
         </div>
-        <span className="font-semibold text-emerald-300">Exact match</span>
+        <span className="font-semibold text-accent-soft">Exact match</span>
       </div>
 
       {/* Weekday header */}
-      <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+      <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
         {WEEKDAYS.map((d) => (
           <div key={d}>{d}</div>
         ))}
@@ -265,10 +265,10 @@ export function TripCalendarPopover({
               }}
               className={`flex h-9 cursor-pointer items-center justify-center rounded-xl border text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-25 ${
                 isSelected
-                  ? "border-emerald-400 bg-emerald-500/25 text-white shadow-[0_0_12px_rgba(16,185,129,0.35)]"
+                  ? "border-emerald-400 bg-emerald-500/25 text-fg shadow-[0_0_12px_rgba(16,185,129,0.35)]"
                   : isToday
-                    ? "border-emerald-500/50 bg-white/[0.06] text-emerald-300 hover:bg-emerald-500/15"
-                    : "border-white/[0.06] bg-white/[0.03] text-slate-200 hover:border-emerald-500/40 hover:bg-white/[0.08]"
+                    ? "border-emerald-500/50 bg-tint/[0.06] text-accent-soft hover:bg-emerald-500/15"
+                    : "border-tint/[0.06] bg-tint/[0.03] text-fg-soft hover:border-emerald-500/40 hover:bg-tint/[0.08]"
               }`}
             >
               {day}
@@ -278,23 +278,23 @@ export function TripCalendarPopover({
       </div>
 
       {/* Live hover strip */}
-      <div className="mt-3 flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#070B14] px-3 py-2 text-xs">
+      <div className="mt-3 flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-tint/[0.07] bg-canvas px-3 py-2 text-xs">
         {hoveredDate ? (
-          <span className="text-slate-200">
-            Match exact date <strong className="text-emerald-300">{formatShortDate(hoveredDate)}</strong>
+          <span className="text-fg-soft">
+            Match exact date <strong className="text-accent-soft">{formatShortDate(hoveredDate)}</strong>
           </span>
         ) : selectedDate ? (
-          <span className="text-slate-200">
-            Selected: <strong className="text-emerald-300">{formatShortDate(selectedDate)}</strong> (exact match)
+          <span className="text-fg-soft">
+            Selected: <strong className="text-accent-soft">{formatShortDate(selectedDate)}</strong> (exact match)
           </span>
         ) : (
-          <span className="text-slate-400">Any upcoming date will be matched.</span>
+          <span className="text-fg-muted">Any upcoming date will be matched.</span>
         )}
       </div>
 
       {/* Footer */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
-        <div className="inline-flex items-center rounded-xl border border-white/[0.07] bg-[#070B14] p-1 text-[11px] font-semibold">
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-tint/[0.08] pt-3">
+        <div className="inline-flex items-center rounded-xl border border-tint/[0.07] bg-canvas p-1 text-[11px] font-semibold">
           <button
             type="button"
             onClick={() => {
@@ -302,7 +302,7 @@ export function TripCalendarPopover({
               closeAndReturnFocus();
             }}
             className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
-              !selectedDate ? "bg-emerald-500/20 text-emerald-300" : "text-slate-400 hover:text-white"
+              !selectedDate ? "bg-emerald-500/20 text-accent-soft" : "text-fg-muted hover:text-fg"
             }`}
           >
             Any date
@@ -314,7 +314,7 @@ export function TripCalendarPopover({
               closeAndReturnFocus();
             }}
             className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
-              selectedDate ? "bg-emerald-500/20 text-emerald-300" : "text-slate-400 hover:text-white"
+              selectedDate ? "bg-emerald-500/20 text-accent-soft" : "text-fg-muted hover:text-fg"
             }`}
           >
             Exact date
@@ -327,7 +327,7 @@ export function TripCalendarPopover({
             onSelectDate(null);
             closeAndReturnFocus();
           }}
-          className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+          className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:bg-tint/[0.06] hover:text-fg"
         >
           Clear / Any Date
         </button>

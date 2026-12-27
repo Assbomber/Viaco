@@ -18,9 +18,9 @@ export function ToastBanner({ message }: ToastBannerProps) {
         visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
       }`}
     >
-      <GlassPanel className="flex items-center gap-2.5 rounded-full border-[#34D399]/35 px-4 py-2">
-        <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />
-        <span className="text-xs font-medium tracking-wide text-[#F8FAFC]">
+      <GlassPanel className="flex items-center gap-2.5 rounded-full border-emerald-400/35 px-4 py-2">
+        <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
+        <span className="text-xs font-medium tracking-wide text-fg">
           {message ?? ""}
         </span>
       </GlassPanel>

@@ -301,17 +301,17 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
         aria-labelledby="hero-title"
         // Below lg the map sits under the copy: grow the hero so the map always
         // keeps 320px below it, however short the screen.
-        className="relative z-30 isolate h-[calc(100svh-4rem)] min-h-[max(640px,calc(var(--copy-bottom,0px)+320px))] max-h-[960px] border-b border-white/[0.07] bg-obsidian-950 lg:min-h-[640px]"
+        className="relative z-30 isolate h-[calc(100svh-4rem)] min-h-[max(640px,calc(var(--copy-bottom,0px)+320px))] max-h-[960px] border-b border-tint/[0.07] bg-sunken lg:min-h-[640px]"
         style={{ "--copy-bottom": `${copyBottom}px` } as CSSProperties}
       >
         <div className="absolute inset-0 overflow-hidden">
           <HomeLiveMap copyBottom={copyBottom} />
 
           {/* Readability gradients behind the left-aligned copy (same as original hero) */}
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_68%_55%,transparent_35%,rgba(4,7,14,0.85)_100%)]" />
-          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-obsidian-950 via-obsidian-950/88 to-transparent lg:block" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_68%_55%,transparent_35%,color-mix(in_srgb,var(--sunken)_85%,transparent)_100%)]" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-gradient-to-r from-sunken via-sunken/88 to-transparent lg:block" />
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-[58%] bg-gradient-to-b from-obsidian-950 via-obsidian-950/85 to-transparent lg:hidden"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[58%] bg-gradient-to-b from-sunken via-sunken/85 to-transparent lg:hidden"
             style={copyBottom ? { height: copyBottom + 40 } : undefined}
           />
         </div>
@@ -322,14 +322,14 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="glass-card cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:border-emerald-500/40 hover:bg-slate-800/90"
+              className="glass-card cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-accent-soft transition-colors hover:border-emerald-500/40 hover:bg-canvas/90"
             >
               Show {totalMatches} matches
             </button>
             <button
               type="button"
               onClick={resetSearch}
-              className="glass-card cursor-pointer rounded-xl px-3 py-2 text-xs text-slate-300 transition-colors hover:bg-slate-800/90 hover:text-white"
+              className="glass-card cursor-pointer rounded-xl px-3 py-2 text-xs text-fg-secondary transition-colors hover:bg-canvas/90 hover:text-fg"
             >
               Reset Search ✕
             </button>
@@ -343,22 +343,22 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href="/map"
-                className="glass-card group inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs text-slate-200 transition-colors hover:border-emerald-500/40"
+                className="glass-card group inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs text-fg-soft transition-colors hover:border-emerald-500/40"
               >
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="absolute inline-flex h-full w-full animate-radar-pulse rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
                 </span>
                 <span>
-                  <AnimatedNumber value={stats.tripsLive} countFromZero={false} className="font-semibold text-white" />{" "}
+                  <AnimatedNumber value={stats.tripsLive} countFromZero={false} className="font-semibold text-fg" />{" "}
                   trips moving right now
                 </span>
-                <span aria-hidden className="text-emerald-400 transition-transform group-hover:translate-x-0.5">
+                <span aria-hidden className="text-accent transition-transform group-hover:translate-x-0.5">
                   →
                 </span>
               </Link>
 
-              <div className="glass-card hidden items-center gap-3 rounded-full px-3 py-1.5 text-[11px] text-slate-300 sm:flex">
+              <div className="glass-card hidden items-center gap-3 rounded-full px-3 py-1.5 text-[11px] text-fg-secondary sm:flex">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-400" /> Exact
                 </span>
@@ -373,14 +373,14 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
 
             <h1
               id="hero-title"
-              className="mt-7 max-w-2xl font-display text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl lg:text-[44px]"
+              className="mt-7 max-w-2xl font-display text-3xl font-bold leading-[1.12] tracking-tight text-fg sm:text-4xl lg:text-[44px]"
             >
               See who&rsquo;s moving your way.{" "}
-              <span className="bg-gradient-to-r from-emerald-300 to-emerald-500 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-headline-from to-headline-to bg-clip-text text-transparent">
                 Split the journey.
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-base">
               Viaco shows verified travelers heading your way in real time, so you can share the
               ride, the stay and the cost.
             </p>
@@ -425,7 +425,7 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
         <a
           href="#live-stats"
           aria-label="Scroll to live stats"
-          className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-[10px] font-medium uppercase tracking-widest text-slate-500 transition-colors hover:text-emerald-300 lg:flex"
+          className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-1 text-[10px] font-medium uppercase tracking-widest text-fg-subtle transition-colors hover:text-accent-soft lg:flex"
         >
           Scroll
           <svg className="h-4 w-4 animate-bounce" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

@@ -524,7 +524,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [origin_city_id, destinations, departure_date, duration_days, open_seats, currency, cost_per_seat_minor, summary, itinerary]
+        [origin_city_id, destinations, departure_date, duration_days, open_seats, currency, cost_per_seat_minor, summary]
       description: |
         Validation errors on destinations are keyed by row, e.g.
         `destinations[1].city_id` or `destinations[0].arrival_date`.
@@ -565,13 +565,12 @@ components:
           maxLength: 256
           description: |
             `key` from `POST /v1/uploads` (purpose `trip_cover`) after the file was uploaded.
-            Must be the caller's own upload of a JPEG, PNG or WebP of at most 5 MiB.
+            Must be the caller's own upload of a JPEG, PNG or WebP of at most 1 MiB.
             Blank is treated as null.
         itinerary:
           type: array
-          minItems: 1
           maxItems: 30
-          description: At least one non-blank row (blank rows are dropped first).
+          description: Optional; may be omitted or empty. Blank rows are dropped first; a row with a description needs a title.
           items: { $ref: "#/components/schemas/ItineraryItemInput" }
 
     CreateUploadRequest:
@@ -590,8 +589,8 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 5242880
-          description: Exact size of the file in bytes (5 MiB max for `trip_cover`).
+          maximum: 1048576
+          description: Exact size of the file in bytes (1 MiB max for `trip_cover`).
 
     PresignedUpload:
       type: object
@@ -689,7 +688,7 @@ components:
         status: { $ref: "#/components/schemas/TripStatus" }
         itinerary:
           type: array
-          description: Only in single-trip responses (create, get).
+          description: Only in single-trip responses (create, get), and omitted when the trip has no itinerary.
           items: { $ref: "#/components/schemas/ItineraryItem" }
         published_at: { type: [string, "null"], format: date-time }
         created_at: { type: string, format: date-time }

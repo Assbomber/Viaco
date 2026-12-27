@@ -32,7 +32,7 @@ type rule struct {
 var rules = map[Purpose]rule{
 	PurposeTripCover: {
 		prefix:   "trip-covers",
-		maxBytes: 5 << 20, // 5 MiB; the web app re-encodes photos well below this
+		maxBytes: 1 << 20, // 1 MiB; the web app compresses photos to fit
 		types:    map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
 	},
 }
