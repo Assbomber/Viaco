@@ -95,13 +95,13 @@ export function HeroSearchBar({
   const isBoth = mode === "both";
 
   return (
-    <>
-      {/* 1. Segmented Search Mode Tabs (flush above left edge of bar) */}
-      <div className="mt-10 mb-3.5 flex lg:mt-28">
+    <div className="mt-5 w-full">
+      {/* 1. Segmented Search Mode Tabs (centered above bar, fits narrow mobile screens) */}
+      <div className="mb-3 flex justify-center">
         <div
           role="tablist"
           aria-label="Search mode"
-          className="inline-flex items-center gap-0.5 rounded-[10px] border border-tint/[0.08] bg-canvas/65 p-1 backdrop-blur-md"
+          className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] border border-tint/[0.08] bg-canvas/70 p-1 backdrop-blur-md"
         >
           {(["both", "origin", "destination"] as const).map((opt) => {
             const active = mode === opt;
@@ -112,9 +112,9 @@ export function HeroSearchBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onModeChange(opt)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors sm:px-3 sm:text-xs ${
                   active
-                    ? "bg-tint/[0.08] text-fg"
+                    ? "bg-tint/[0.09] text-fg"
                     : "text-fg/55 hover:bg-tint/[0.04] hover:text-fg/90"
                 }`}
               >
@@ -128,16 +128,16 @@ export function HeroSearchBar({
         </div>
       </div>
 
-      {/* 2. Single-Row Glassmorphic Search Bar */}
+      {/* 2. Single-Row Symmetrical Glassmorphic Search Bar */}
       <form
         onSubmit={onSubmit}
         role="search"
-        className="relative flex flex-col rounded-[16px] border border-tint/[0.1] bg-surface/75 shadow-[var(--glass-shadow)] backdrop-blur-[16px] lg:flex-row lg:items-stretch"
+        className="relative flex flex-col rounded-[18px] border border-tint/[0.11] bg-surface/80 text-left shadow-[var(--glass-shadow)] backdrop-blur-[18px] lg:flex-row lg:items-stretch"
       >
         {/* FROM segment */}
         {showFrom ? (
           <div
-            className={`relative min-w-0 rounded-t-[15px] px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:rounded-l-[15px] lg:rounded-tr-none lg:py-4 ${
+            className={`relative min-w-0 rounded-t-[17px] px-4 py-3 transition-colors focus-within:bg-tint/[0.035] lg:flex lg:flex-col lg:justify-center lg:rounded-l-[17px] lg:rounded-tr-none ${
               isBoth ? "lg:flex-1 lg:pr-5" : "lg:flex-[2]"
             }`}
           >
@@ -150,6 +150,7 @@ export function HeroSearchBar({
               onSelectCity={onFromSelectCity}
               onClearCity={onFromClearCity}
               variant="bar"
+              dropdownDirection="up"
             />
           </div>
         ) : null}
@@ -157,10 +158,10 @@ export function HeroSearchBar({
         {/* TO segment (owns divider + overlapping circular Swap button) */}
         {showTo ? (
           <div
-            className={`relative min-w-0 px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:py-4 ${
+            className={`relative min-w-0 px-4 py-3 transition-colors focus-within:bg-tint/[0.035] lg:flex lg:flex-col lg:justify-center ${
               isBoth
                 ? "border-t border-tint/[0.08] lg:flex-1 lg:border-t-0 lg:border-l lg:pl-6"
-                : "rounded-t-[15px] lg:flex-[2] lg:rounded-l-[15px] lg:rounded-tr-none"
+                : "rounded-t-[17px] lg:flex-[2] lg:rounded-l-[17px] lg:rounded-tr-none"
             }`}
           >
             {isBoth ? (
@@ -185,6 +186,7 @@ export function HeroSearchBar({
               onSelectCity={onToSelectCity}
               onClearCity={onToClearCity}
               variant="bar"
+              dropdownDirection="up"
             />
           </div>
         ) : null}
@@ -192,7 +194,7 @@ export function HeroSearchBar({
         {/* WHEN segment */}
         <div
           ref={calendarWrapRef}
-          className="relative min-w-0 border-t border-tint/[0.08] px-4 py-4 transition-colors focus-within:bg-tint/[0.035] sm:px-4 lg:w-[162px] lg:shrink-0 lg:border-t-0 lg:border-l lg:py-4"
+          className="relative min-w-0 border-t border-tint/[0.08] px-4 py-3 transition-colors focus-within:bg-tint/[0.035] lg:flex lg:w-[172px] lg:shrink-0 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l"
         >
           <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-muted/90">
             When
@@ -220,11 +222,11 @@ export function HeroSearchBar({
           </button>
         </div>
 
-        {/* Search CTA segment */}
-        <div className="flex items-center border-t border-tint/[0.08] p-2.5 lg:shrink-0 lg:border-t-0 lg:border-l lg:border-tint/[0.08] lg:px-2.5">
+        {/* Search CTA segment: concentric full-height button with even inset padding */}
+        <div className="flex items-stretch border-t border-tint/[0.08] p-2 lg:shrink-0 lg:border-t-0 lg:pl-1">
           <button
             type="submit"
-            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-emerald-500 to-emerald-400 px-5 py-2.5 text-sm font-bold text-[#05130d] shadow-lg shadow-emerald-500/20 transition-all hover:brightness-110 active:scale-[0.98] lg:w-auto"
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-emerald-500 to-emerald-400 px-6 text-sm font-bold text-[#05130d] shadow-lg shadow-emerald-500/20 transition-all hover:brightness-110 active:scale-[0.98] lg:h-full lg:w-auto"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -235,13 +237,13 @@ export function HeroSearchBar({
       </form>
 
       {inlineError ? (
-        <p role="alert" className="mt-2 ml-1 text-xs text-danger">
+        <p role="alert" className="mt-2 text-center text-xs text-danger">
           {inlineError}
         </p>
       ) : null}
 
-      {/* 3. Quick Test Row (lightweight ghost pills below the bar) */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+      {/* 3. Quick Test Row (centered lightweight ghost pills below the bar) */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-xs">
         <span className="font-medium text-fg-subtle">
           {mode === "both"
             ? "Quick test:"
@@ -261,10 +263,10 @@ export function HeroSearchBar({
               key={label}
               type="button"
               onClick={() => onQuickPill(pill)}
-              className={`cursor-pointer rounded-full border border-tint/[0.09] bg-tint/[0.03] px-3 py-1 text-xs font-medium text-fg-secondary transition-colors active:scale-95 ${
+              className={`cursor-pointer rounded-full border border-tint/[0.09] bg-canvas/55 px-3 py-1 text-xs font-medium text-fg-secondary backdrop-blur-sm transition-colors active:scale-95 ${
                 pill.amber
-                  ? "hover:border-amber-500/45 hover:bg-tint/[0.06] hover:text-warning"
-                  : "hover:border-emerald-500/45 hover:bg-tint/[0.06] hover:text-accent-soft"
+                  ? "hover:border-amber-500/45 hover:bg-tint/[0.08] hover:text-warning"
+                  : "hover:border-emerald-500/45 hover:bg-tint/[0.08] hover:text-accent-soft"
               }`}
             >
               {label}
@@ -272,6 +274,6 @@ export function HeroSearchBar({
           );
         })}
       </div>
-    </>
+    </div>
   );
 }

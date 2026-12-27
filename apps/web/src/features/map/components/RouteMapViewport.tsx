@@ -24,6 +24,7 @@ import {
   lerpRgb,
   MAX_CITY_ZOOM,
   MIN_WORLD_ZOOM,
+  sampleHeadingOnPath,
   samplePointOnPath,
 } from "../lib/geospatial";
 import { useMapTheme } from "../hooks/useMapTheme";
@@ -346,6 +347,7 @@ export function RouteMapViewport({
         const [cA, cB] = getTierColors(dot.tier, theme.routes);
         dotPositions.push({
           position: samplePointOnPath(dot.path, dot.t),
+          angle: sampleHeadingOnPath(dot.path, dot.t),
           color: lerpRgb(cA, cB, dot.bundleFrac),
           tier: dot.tier,
           isHovered: dot.routeId === store.hoveredRouteId || dot.strandId === store.hoveredStrandId,

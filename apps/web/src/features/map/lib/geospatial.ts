@@ -131,6 +131,22 @@ export function samplePointOnPath(path: LngLat[], t: number): LngLat {
   return [p0[0] + (p1[0] - p0[0]) * frac, p0[1] + (p1[1] - p0[1]) * frac];
 }
 
+/** Counter-clockwise degrees from North (0 = up, -90 = East) matching deck.gl IconLayer.getAngle. */
+export function headingDegrees(from: LngLat, to: LngLat): number {
+  const latRad = ((from[1] + to[1]) * 0.5 * Math.PI) / 180;
+  const dx = (to[0] - from[0]) * Math.cos(latRad);
+  const dy = to[1] - from[1];
+  if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return 0;
+  return (Math.atan2(-dx, dy) * 180) / Math.PI;
+}
+
+/** Travel heading along a precomputed path at normalized progress `t` (0..1). */
+export function sampleHeadingOnPath(path: LngLat[], t: number): number {
+  const prev = samplePointOnPath(path, Math.max(0, t - 0.015));
+  const next = samplePointOnPath(path, Math.min(1, t + 0.015));
+  return headingDegrees(prev, next);
+}
+
 export function lerpRgb(c1: RGB, c2: RGB, t: number): RGB {
   return [
     Math.round(c1[0] + (c2[0] - c1[0]) * t),
