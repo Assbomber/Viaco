@@ -1040,129 +1040,134 @@ export function SearchResultsPage() {
             </button>
           </div>
         </div>
-      ) : view === "map" ? (
-        <div className="relative h-[68dvh] min-h-[420px] w-full lg:h-auto lg:min-h-0 lg:flex-1">
-          <SearchResultsMap
-            matches={visibleMatches}
-            highlightedTripId={hoveredTripId}
-            selectedTripId={mapSelectedTripId}
-            onHoverTrip={setHoveredTripId}
-            onClickTrip={handleMapClickTrip}
-            topRightAction={
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("split")}
-                  className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45 lg:inline-flex"
-                >
-                  Split view
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("list")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
-                >
-                  Show list ({visibleMatches.length})
-                </button>
-              </div>
-            }
-          />
+      ) : (
+        /* Split View & Full Map View share one mounted SearchResultsMap so switching is instant */
+        <div className="flex w-full flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
+          {/* Left: Scrollable results pane (hidden in Full Map mode) */}
+          {view === "split" ? (
+            <div className="flex w-full flex-col lg:w-[48%] lg:min-w-[480px] lg:border-r lg:border-tint/[0.08] xl:w-[44%]">
+              <div className="flex-1 space-y-5 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:px-8">
+                {renderResultsContent(true)}
 
-          {/* Floating trip card when a route is clicked in Full Map mode */}
-          {mapSelectedMatch ? (
-            <div className="absolute right-4 bottom-4 left-4 z-20 mx-auto max-w-md rounded-2xl border border-tint/[0.12] bg-surface/95 p-4 shadow-2xl backdrop-blur-xl sm:right-4 sm:left-auto">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-display text-sm font-bold text-fg">
-                    {mapSelectedMatch.origin.name} → {mapSelectedMatch.destination.name}
-                  </p>
-                  <p className="mt-0.5 text-xs text-fg-muted">
-                    {mapSelectedMatch.host.name} · {formatShortDate(mapSelectedMatch.departure_date)}{" "}
-                    – {formatShortDate(mapSelectedMatch.end_date)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close preview"
-                  onClick={() => setMapSelectedTripId(null)}
-                  className="cursor-pointer rounded-lg p-1 text-fg-muted hover:bg-tint/[0.08] hover:text-fg"
-                >
-                  ✕
-                </button>
+                {nextCursor ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadMore()}
+                    disabled={loadingMore}
+                    className="w-full cursor-pointer rounded-xl border border-tint/[0.1] bg-raised py-2.5 text-xs font-semibold text-fg transition-colors hover:border-emerald-500/40 disabled:opacity-60"
+                  >
+                    {loadingMore
+                      ? "Loading more…"
+                      : `Load more (${matches.length} of ${totalMatches})`}
+                  </button>
+                ) : null}
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="text-xs">
-                  <span className="font-mono-num font-bold text-accent-soft">
-                    {formatMinorUnits(mapSelectedMatch.cost_per_seat_minor, mapSelectedMatch.currency)}
-                  </span>
-                  <span className="ml-2 text-fg-secondary">
-                    {mapSelectedMatch.seats_available}/{mapSelectedMatch.open_seats} seats left
-                  </span>
-                </div>
+
+              {/* Sticky bottom Host CTA inside left pane */}
+              <div className="flex items-center justify-between gap-3 border-t border-tint/[0.07] bg-canvas/90 px-4 py-3 sm:px-6 lg:px-8">
+                <span className="text-xs text-fg-muted">Don&apos;t see your exact timing?</span>
                 <button
                   type="button"
-                  onClick={() => setDetailTripId(mapSelectedMatch.id)}
-                  className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
+                  onClick={openHostDialog}
+                  className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
                 >
-                  View trip →
+                  + Host This Route
                 </button>
               </div>
             </div>
           ) : null}
-        </div>
-      ) : (
-        /* Default: Full-width Split View */
-        <div className="flex w-full flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
-          {/* Left: Scrollable results pane */}
-          <div className="flex w-full flex-col lg:w-[48%] lg:min-w-[480px] lg:border-r lg:border-tint/[0.08] xl:w-[44%]">
-            <div className="flex-1 space-y-5 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:px-8">
-              {renderResultsContent(true)}
 
-              {nextCursor ? (
-                <button
-                  type="button"
-                  onClick={() => void handleLoadMore()}
-                  disabled={loadingMore}
-                  className="w-full cursor-pointer rounded-xl border border-tint/[0.1] bg-raised py-2.5 text-xs font-semibold text-fg transition-colors hover:border-emerald-500/40 disabled:opacity-60"
-                >
-                  {loadingMore
-                    ? "Loading more…"
-                    : `Load more (${matches.length} of ${totalMatches})`}
-                </button>
-              ) : null}
+          {/* Right / Full: Live route map pane with explicit absolute inset-0 sizing */}
+          <div
+            className={`relative flex-1 ${
+              view === "map"
+                ? "block min-h-[calc(100dvh-11rem)] w-full lg:min-h-0"
+                : "hidden lg:block"
+            }`}
+          >
+            <div className="absolute inset-0">
+              <SearchResultsMap
+                matches={visibleMatches}
+                highlightedTripId={hoveredTripId}
+                selectedTripId={mapSelectedTripId}
+                onHoverTrip={setHoveredTripId}
+                onClickTrip={handleMapClickTrip}
+                topRightAction={
+                  view === "map" ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("split")}
+                        className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45 lg:inline-flex"
+                      >
+                        Split view
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("list")}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
+                      >
+                        Show list ({visibleMatches.length})
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("map")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
+                    >
+                      Expand map ↗
+                    </button>
+                  )
+                }
+              />
             </div>
 
-            {/* Sticky bottom Host CTA inside left pane */}
-            <div className="flex items-center justify-between gap-3 border-t border-tint/[0.07] bg-canvas/90 px-4 py-3 sm:px-6 lg:px-8">
-              <span className="text-xs text-fg-muted">Don&apos;t see your exact timing?</span>
-              <button
-                type="button"
-                onClick={openHostDialog}
-                className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
-              >
-                + Host This Route
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Full-bleed live route map pane (desktop) */}
-          <div className="relative hidden flex-1 lg:block">
-            <SearchResultsMap
-              matches={visibleMatches}
-              highlightedTripId={hoveredTripId}
-              selectedTripId={mapSelectedTripId}
-              onHoverTrip={setHoveredTripId}
-              onClickTrip={handleMapClickTrip}
-              topRightAction={
-                <button
-                  type="button"
-                  onClick={() => setViewMode("map")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
-                >
-                  Expand map ↗
-                </button>
-              }
-            />
+            {/* Floating trip card when a route is clicked in Full Map mode */}
+            {view === "map" && mapSelectedMatch ? (
+              <div className="absolute right-4 bottom-4 left-4 z-20 mx-auto max-w-md rounded-2xl border border-tint/[0.12] bg-surface/95 p-4 shadow-2xl backdrop-blur-xl sm:right-4 sm:left-auto">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-bold text-fg">
+                      {mapSelectedMatch.origin.name} → {mapSelectedMatch.destination.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-fg-muted">
+                      {mapSelectedMatch.host.name} ·{" "}
+                      {formatShortDate(mapSelectedMatch.departure_date)} –{" "}
+                      {formatShortDate(mapSelectedMatch.end_date)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close preview"
+                    onClick={() => setMapSelectedTripId(null)}
+                    className="cursor-pointer rounded-lg p-1 text-fg-muted hover:bg-tint/[0.08] hover:text-fg"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <span className="font-mono-num font-bold text-accent-soft">
+                      {formatMinorUnits(
+                        mapSelectedMatch.cost_per_seat_minor,
+                        mapSelectedMatch.currency
+                      )}
+                    </span>
+                    <span className="ml-2 text-fg-secondary">
+                      {mapSelectedMatch.seats_available}/{mapSelectedMatch.open_seats} seats left
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDetailTripId(mapSelectedMatch.id)}
+                    className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
+                  >
+                    View trip →
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}
