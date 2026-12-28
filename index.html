@@ -153,6 +153,10 @@
         .sidebar-chevron-open {
             transform: rotate(180deg);
         }
+
+        /* Full pages under the top bar (log in stays a pop-up) */
+        #profileModal, #tripsModal, #requestsModal, #messagesModal, #tripDetailModal, #hostModal { top: 4rem; z-index: 35; padding: 0; background: #070B14; backdrop-filter: none; align-items: stretch; }
+        #profileModal > div, #tripsModal > div, #requestsModal > div, #messagesModal > div, #tripDetailModal > div, #hostModal > div { width: 100%; max-width: 56rem; height: 100%; max-height: none; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 1.5rem 1.25rem; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -161,27 +165,10 @@
     <div id="mobileSidebarBackdrop" onclick="closeSidebar()" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] hidden transition-opacity"></div>
 
     <!-- Fixed vertically centered on the left edge so it stays in the middle while scrolling -->
-    <div id="sidebarDock" class="fixed left-0 top-1/2 -translate-y-1/2 z-50 flex items-center pointer-events-none">
-        <!-- Left-Middle Expand / Collapse Handle Icon -->
-        <button id="sidebarTriggerBtn" type="button"
-            onpointerenter="handleSidebarTriggerEnter(event)"
-            onpointerleave="handleSidebarTriggerLeave(event)"
-            onclick="toggleSidebar()"
-            aria-label="Expand or collapse navigation sidebar"
-            aria-expanded="false"
-            title="Hover to expand · Click to collapse"
-            class="pointer-events-auto group flex flex-col items-center justify-center gap-1.5 py-4 pl-2.5 pr-3 rounded-r-2xl bg-[#0A101D]/92 hover:bg-[#0E1525] backdrop-blur-xl border border-l-0 border-white/[0.12] hover:border-emerald-500/50 text-slate-300 hover:text-emerald-300 shadow-[6px_12px_32px_rgba(0,0,0,0.65)] transition-all active:scale-95">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]"></span>
-            <svg id="sidebarTriggerChevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
-            </svg>
-        </button>
-
+    <div id="sidebarDock" class="fixed right-3 top-[4.25rem] z-50 pointer-events-none">
         <!-- Hover-Activated Floating Sidebar Panel -->
         <div id="leftSidebar" role="navigation" aria-label="Main navigation"
-            onpointerenter="if (event.pointerType === 'mouse') cancelSidebarClose()"
-            onpointerleave="if (event.pointerType === 'mouse') scheduleSidebarClose()"
-            class="sidebar-closed pl-2.5 transition-all duration-200 ease-out origin-left">
+            class="sidebar-closed transition-all duration-200 ease-out origin-top-right">
             <aside class="w-60 sm:w-64 max-w-[calc(100vw-4rem)] max-h-[calc(100vh-5rem)] rounded-2xl bg-[#0A101D]/95 backdrop-blur-2xl border border-white/[0.11] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88)] flex flex-col justify-between overflow-hidden">
                 <!-- Top: Sidebar Header -->
                 <div class="flex flex-col flex-1 overflow-y-auto no-scrollbar">
@@ -197,7 +184,11 @@
                         </button>
                     </div>
 
-                    <!-- Primary Navigation List (Exact Top-to-Down Order) -->
+                    <button id="nav-profile" type="button" onclick="openProfileModal()" class="nav-item mx-3 mt-3 flex items-center gap-3 rounded-xl border border-white/[0.1] p-3 text-left hover:bg-white/[0.06]">
+                        <span data-avatar class="w-10 h-10 shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm font-bold">G</span>
+                        <span class="min-w-0"><span id="sidebarUserStatus" class="block text-sm font-bold text-white truncate">Guest Explorer</span>
+                        <span class="block text-xs text-slate-400">View profile</span></span>
+                    </button>
                     <nav class="p-3 space-y-1.5 flex-1">
                         <!-- 1. Home -->
                         <button id="nav-home" onclick="navGoHome()" title="Home — Live Radar Map"
@@ -250,44 +241,17 @@
                             <span id="sidebarTripsBadge" class="hidden inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
                         </button>
 
-                        <!-- 6. Host a route (Subtle Emerald Accent) -->
-                        <div class="pt-2">
-                            <button id="nav-host" onclick="closeSidebar(); openHostModal()" title="Host a route"
-                                class="w-full flex items-center justify-start gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 hover:border-emerald-400/50 shadow-sm shadow-emerald-500/10 transition-all active:scale-95">
-                                <svg class="w-5 h-5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-                                </svg>
-                                <span class="truncate">Host a route</span>
-                            </button>
-                        </div>
+                        <button id="nav-requests" onclick="openRequestsModal()" title="Join requests for trips you host"
+                            class="nav-item w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium border border-transparent text-slate-300 hover:text-white hover:bg-white/[0.06] transition-all">
+                            <span class="truncate pl-8">Join requests</span>
+                            <span id="requestsBadge" class="min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 flex items-center justify-center">0</span>
+                        </button>
 
-                        <!-- 7. Profile -->
-                        <div class="pt-1.5">
-                            <button id="nav-profile" onclick="openProfileModal()" title="Profile & Verification"
-                                class="nav-item w-full flex items-center justify-start gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium border border-transparent text-slate-300 hover:text-white hover:bg-white/[0.06] transition-all">
-                                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                </svg>
-                                <span id="sidebarProfileLabel" class="truncate">Profile</span>
-                            </button>
-                        </div>
+                        <button type="button" id="menuAuthBtn" onclick="closeSidebar(); currentUser ? signOutUser() : openLoginModal('login')" class="w-full mt-2 pt-3 pb-1 border-t border-white/[0.08] text-sm font-semibold text-emerald-300">Log in or sign up</button>
                     </nav>
                 </div>
 
-                <!-- Bottom Status Pill -->
-                <div class="p-3 border-t border-white/[0.07]">
-                    <div class="rounded-xl bg-[#070B14]/80 border border-white/[0.06] px-3 py-2.5 flex items-center gap-2.5">
-                        <span class="relative flex h-2 w-2 shrink-0">
-                            <span class="animate-radar-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-                        </span>
-                        <div class="min-w-0">
-                            <p id="sidebarUserStatus" class="text-[11px] font-semibold text-white truncate">Guest Explorer</p>
-                            <p class="text-[10px] text-slate-400 truncate">Live radar synced</p>
-                        </div>
-                    </div>
-                </div>
-            </aside>
+                </aside>
         </div>
     </div>
 
@@ -323,11 +287,12 @@
                     </svg>
                     <span>Host a Route</span>
                 </button>
-                <button onclick="handleAuthIconClick()" id="loginNavBtn" aria-label="Log in or Sign up" title="Log in / Sign up"
-                    class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.1] hover:border-emerald-500/45 text-slate-200 hover:text-emerald-300 transition-all active:scale-95">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-                    </svg>
+                <button type="button" id="sidebarTriggerBtn" onclick="event.stopPropagation(); toggleSidebar()" aria-label="Menu and profile" aria-expanded="false" aria-controls="leftSidebar"
+                    class="relative flex items-center gap-2 h-10 pl-3 pr-1 rounded-full border border-white/[0.18] hover:border-emerald-500/60 text-sm font-semibold text-white">
+                    <span>Menu</span>
+                    <svg id="sidebarTriggerChevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                    <span data-avatar class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xs font-bold">G</span>
+                    <span id="menuAlertDot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#070B14]"></span>
                 </button>
             </div>
         </div>
@@ -1319,10 +1284,10 @@
     </div>
 
     <!-- ==================== MODAL 6: PROFILE & VERIFICATION ==================== -->
-    <div id="profileModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-        <div class="bg-[#0E1525] border border-white/[0.1] rounded-2xl max-w-md w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+    <div id="profileModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#070B14] p-0">
+        <div class="max-w-4xl w-full h-full overflow-y-auto px-5 py-6 sm:px-8">
             <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-                <h3 class="font-display text-lg font-bold text-white">Profile &amp; Trust Trail</h3>
+                <h3 class="font-display text-lg font-bold text-white">Your profile</h3>
                 <button onclick="closeProfileModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.07]">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -1330,6 +1295,17 @@
             <div id="profileModalBody" class="pt-5 space-y-5">
                 <!-- Dynamically populated -->
             </div>
+        </div>
+    </div>
+
+    <div id="requestsModal" role="dialog" aria-label="Join requests" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-[#0E1525] border border-white/[0.1] rounded-2xl max-w-2xl w-full p-6 max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-3 pb-4 border-b border-white/[0.08]">
+                <div><h3 class="font-display text-lg font-bold text-white">Join requests</h3>
+                <p class="text-xs text-slate-400">People asking to join the trips you host.</p></div>
+                <button type="button" onclick="closeRequestsModal()" class="text-sm text-slate-400 hover:text-white">Close</button>
+            </div>
+            <div id="requestsBody" class="flex-1 overflow-y-auto py-4 space-y-3"></div>
         </div>
     </div>
 
@@ -1716,6 +1692,8 @@
         let activeSearch = null; // { from, to, dateISO, flexDays, tiers }
         let hoveredRouteId = null;
         let requestedRouteIds = new Set();
+        let requests = new Map(); // routeId -> { status, sentAt, repliedAt, cancelledAt }
+        let joinMessages = new Map(); // routeId -> optional note sent with the join request
         let editingRouteId = null; // null when creating a route, route.id when editing
         let pendingHostImageUrl = null; // Object URL for attached image in Host/Edit modal
         let pendingHostImageName = '';
@@ -1793,17 +1771,6 @@
             }, 240);
         }
 
-        function handleSidebarTriggerEnter(e) {
-            if (e && e.pointerType !== 'mouse') return;
-            cancelSidebarClose();
-            if (!isSidebarOpen) openSidebar();
-        }
-
-        function handleSidebarTriggerLeave(e) {
-            if (e && e.pointerType !== 'mouse') return;
-            scheduleSidebarClose();
-        }
-
         function setActiveNavItem(id) {
             document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('nav-item-active'));
             const target = document.getElementById(id);
@@ -1824,7 +1791,7 @@
             }
             if (chevron) chevron.classList.add('sidebar-chevron-open');
             if (trigger) trigger.setAttribute('aria-expanded', 'true');
-            if (backdrop && window.innerWidth < 768) {
+            if (backdrop) {
                 backdrop.classList.remove('hidden');
             }
         }
@@ -1856,6 +1823,7 @@
         }
 
         function navGoHome(e) {
+            closePages();
             if (e) e.preventDefault();
             setActiveNavItem('nav-home');
             resetSearchHighlight();
@@ -1864,6 +1832,7 @@
         }
 
         function navGoFeed() {
+            closePages();
             setActiveNavItem('nav-feed');
             closeSidebar();
             const feedEl = document.getElementById('trending');
@@ -1871,6 +1840,7 @@
         }
 
         function navGoExplore() {
+            closePages();
             setActiveNavItem('nav-explore');
             closeSidebar();
             setMapRegion('global');
@@ -1883,6 +1853,7 @@
         }
 
         function scrollToHowItWorks() {
+            closePages();
             const sec = document.getElementById('howItWorks');
             const grid = document.getElementById('howItWorksGrid');
             if (sec) {
@@ -1933,14 +1904,14 @@
             body.innerHTML = demoMessages.map(msg => `
                 <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 space-y-2">
                     <div class="flex items-center justify-between text-[11px]">
-                        <span class="font-semibold text-emerald-400">${msg.route}</span>
+                        <span class="font-semibold text-emerald-400">${escapeHtml(msg.route)}</span>
                         <span class="text-slate-500">${msg.time}</span>
                     </div>
                     <div class="flex items-start gap-2.5">
-                        <div class="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-[11px] shrink-0">${msg.initials}</div>
+                        <div class="w-7 h-7 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-[11px] shrink-0">${escapeHtml(msg.initials)}</div>
                         <div>
-                            <p class="text-xs font-semibold text-white">${msg.sender}</p>
-                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">${msg.text}</p>
+                            <p class="text-xs font-semibold text-white">${escapeHtml(msg.sender)}</p>
+                            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(msg.text)}</p>
                         </div>
                     </div>
                 </div>
@@ -1981,10 +1952,15 @@
             m.classList.remove('flex');
         }
 
-        function renderTripsModal() {
+        function renderTripsModal(requestId) {
             const body = document.getElementById('tripsModalBody');
+            const selected = ROUTES.find(r => r.id === requestId);
+            if (selected && requests.has(requestId)) {
+                body.innerHTML = renderRequestPage(selected, requests.get(requestId));
+                return;
+            }
             const hosted = ROUTES.filter(r => r.host === 'You (Host)');
-            const requested = ROUTES.filter(r => requestedRouteIds.has(r.id));
+            const requested = ROUTES.filter(r => requests.has(r.id));
 
             let html = '';
 
@@ -1998,7 +1974,7 @@
                     <div class="rounded-xl bg-[#070B14] border border-emerald-500/30 p-3.5 flex items-center justify-between gap-3 hover:border-emerald-400 transition-colors">
                         <div onclick="closeTripsModal(); openTripDetailModal('${r.id}')" class="cursor-pointer min-w-0 flex-1">
                             <p class="text-sm font-bold text-white truncate">${r.from} → ${r.to}</p>
-                            <p class="text-xs text-slate-400">${r.dateLabel} · <strong class="text-emerald-400">${r.seats}</strong> of ${r.totalSeats} open seats · ${r.cost}</p>
+                            <p class="text-xs text-slate-400">${showDates(r)} · <strong class="text-emerald-400">${r.seats}</strong> of ${r.totalSeats} open seats · ${showPrice(r)}</p>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button type="button" onclick="closeTripsModal(); openEditRouteModal('${r.id}')"
@@ -2022,12 +1998,13 @@
                 html += `<p class="text-xs text-slate-400 bg-[#070B14] border border-white/[0.06] rounded-xl p-3.5">No seat requests yet. Click any route on the radar map or feed to request a seat.</p>`;
             } else {
                 html += requested.map(r => `
-                    <div onclick="closeTripsModal(); openTripDetailModal('${r.id}')" class="cursor-pointer rounded-xl bg-[#070B14] border border-amber-500/30 p-3.5 flex items-center justify-between hover:border-amber-400 transition-colors">
+                    <div onclick="renderTripsModal('${r.id}')" class="cursor-pointer gap-3 rounded-xl bg-[#070B14] border border-amber-500/30 p-3.5 flex items-center justify-between hover:border-amber-400 transition-colors">
                         <div>
                             <p class="text-sm font-bold text-white">${r.from} → ${r.to}</p>
-                            <p class="text-xs text-slate-400">Host: ${r.host} · ${r.dateLabel}</p>
+                            <p class="text-xs text-slate-400">Host: ${r.host} · ${showDates(r)}</p>
+                            ${joinMessages.has(r.id) ? `<p class="text-xs text-slate-300 mt-1 break-words">“${escapeHtml(joinMessages.get(r.id))}”</p>` : ''}
                         </div>
-                        <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">Pending Host ✓</span>
+                        <span class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-semibold ${REQUEST_STATUS[requests.get(r.id).status].cls}">${REQUEST_STATUS[requests.get(r.id).status].label}</span>
                     </div>
                 `).join('');
             }
@@ -2052,61 +2029,194 @@
             m.classList.remove('flex');
         }
 
+        const profile = { city: 'Bengaluru', bio: '', languages: 'English, Hindi', style: 'Road trips, treks', pace: 'Relaxed', emergency: '' };
+        const PROFILE_FIELDS = [['city', 'Home city'], ['languages', 'Languages'], ['style', 'Trips you enjoy'], ['pace', 'Travel pace'], ['emergency', 'Emergency contact (only you see this)']];
+        let editingProfile = false;
+
+        function saveProfile() {
+            document.querySelectorAll('[data-profile]').forEach(el => profile[el.dataset.profile] = el.value.trim());
+            editingProfile = false;
+            renderProfileModal();
+            showToast('Profile saved');
+        }
+
+        // Sample data: real vouches would come from trips the server has marked complete
+        const VOUCH_TAGS = ['On time', 'Fair with costs', 'Safe driver', 'Good company', 'Clear communicator', 'Respectful'];
+        const vouches = {
+            received: [
+                { name: 'Sample: Ananya S.', trip: 'Bengaluru → Gokarna', when: 'Oct 2026', tags: ['On time', 'Fair with costs'], note: 'Settled every expense the same day.' },
+                { name: 'Sample: Rohan D.', trip: 'Manali → Spiti', when: 'Sep 2026', tags: ['Good company', 'On time'], note: '' }
+            ],
+            toGive: [{ name: 'Sample: Devika M.', trip: 'Bengaluru → Hampi', when: 'Nov 2026' }],
+            given: []
+        };
+        let vouchDraft = { tags: new Set(), note: '' };
+        let writingFor = null;
+
+        function renderVouches(tab) {
+            const box = 'rounded-2xl bg-[#0E1525] border border-white/[0.08] p-4';
+            const chip = t => `<span class="px-2.5 py-1 rounded-full text-xs bg-emerald-500/15 text-emerald-300">${t}</span>`;
+            const person = v => `<p class="text-sm font-bold text-white">${escapeHtml(v.name)}</p><p class="text-xs text-slate-400">${v.trip}, ${v.when}</p>`;
+            const body = v => `<div class="flex flex-wrap gap-1.5 mt-2.5">${v.tags.map(chip).join('')}</div>${v.note ? `<p class="text-sm text-slate-200 mt-2 break-words">${escapeHtml(v.note)}</p>` : ''}`;
+            const empty = t => `<p class="${box} text-sm text-slate-400">${t}</p>`;
+            const visible = vouches.received.filter(v => !v.hidden);
+            const counts = VOUCH_TAGS.map(t => [t, visible.filter(v => v.tags.includes(t)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+            let content;
+
+            if (tab === 'received') {
+                content = (counts.length ? `<div class="${box}"><p class="text-sm font-bold text-white mb-2">What co-travelers say</p><div class="flex flex-wrap gap-1.5">${counts.map(([t, n]) => chip(`${t}, ${n}`)).join('')}</div></div>` : '') +
+                    (vouches.received.map((v, i) => `<article class="${box}">${person(v)}${body(v)}
+                        <div class="flex gap-4 mt-3 text-xs text-slate-400">
+                            <button type="button" onclick="vouches.received[${i}].hidden = !vouches.received[${i}].hidden; renderVouches('received')" class="underline">${v.hidden ? 'Hidden from your profile. Show' : 'Hide from profile'}</button>
+                            <button type="button" onclick="showToast('Reporting is not connected in this prototype')" class="underline">Report</button>
+                        </div></article>`).join('') || empty('No vouches yet. They appear after you complete a trip together.'));
+            } else if (tab === 'togive') {
+                content = vouches.toGive.map((v, i) => `<article class="${box}">${person(v)}${writingFor === i ? `
+                    <p class="text-sm text-slate-200 mt-3 mb-2">What went well? Pick at least one.</p>
+                    <div class="flex flex-wrap gap-2">${VOUCH_TAGS.map(t => `<button type="button" aria-pressed="${vouchDraft.tags.has(t)}" onclick="toggleVouchTag('${t}')" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${vouchDraft.tags.has(t) ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-white/20 text-slate-300'}">${t}</button>`).join('')}</div>
+                    <label class="block text-xs text-slate-400 mt-3">Add a note (optional)<textarea rows="3" maxlength="300" oninput="vouchDraft.note = this.value" class="mt-1 w-full bg-[#070B14] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">${escapeHtml(vouchDraft.note)}</textarea></label>
+                    <div class="flex justify-end gap-2 mt-2">
+                        <button type="button" onclick="writingFor = null; renderVouches('togive')" class="px-4 py-2 rounded-xl text-sm text-slate-300 border border-white/[0.12]">Cancel</button>
+                        <button type="button" onclick="submitVouch()" ${vouchDraft.tags.size ? '' : 'disabled'} class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 disabled:opacity-40">Post vouch</button>
+                    </div>` : `<button type="button" onclick="writingFor = ${i}; vouchDraft = { tags: new Set(), note: '' }; renderVouches('togive')" class="mt-3 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Vouch for this traveler</button>`}</article>`).join('') || empty('You have vouched for everyone from your completed trips.');
+            } else {
+                content = vouches.given.map(v => `<article class="${box}">${person(v)}${body(v)}</article>`).join('') || empty('Vouches you post will appear here.');
+            }
+
+            const tabs = [['received', 'Received'], ['togive', `To give (${vouches.toGive.length})`], ['given', 'Given']];
+            document.getElementById('profileModalBody').innerHTML = `
+                <button type="button" onclick="writingFor = null; renderProfileModal()" class="text-sm font-semibold text-emerald-300">← Profile</button>
+                <div><h4 class="font-display text-2xl font-extrabold text-white">Vouches from co-travelers</h4>
+                <p class="text-sm text-slate-400 mt-1">Only people who finished a trip together can vouch for each other.</p></div>
+                <div class="flex gap-2 border-b border-white/[0.08]">${tabs.map(([k, l]) => `<button type="button" onclick="writingFor = null; renderVouches('${k}')" class="px-3 py-2 text-sm font-semibold border-b-2 ${tab === k ? 'border-emerald-400 text-white' : 'border-transparent text-slate-400'}">${l}</button>`).join('')}</div>
+                <div class="space-y-3">${content}</div>`;
+        }
+
+        function toggleVouchTag(tag) {
+            vouchDraft.tags.has(tag) ? vouchDraft.tags.delete(tag) : vouchDraft.tags.add(tag);
+            renderVouches('togive');
+        }
+
+        function submitVouch() {
+            if (writingFor === null || !vouchDraft.tags.size) return;
+            const [who] = vouches.toGive.splice(writingFor, 1);
+            vouches.given.unshift({ ...who, tags: [...vouchDraft.tags], note: vouchDraft.note.trim() });
+            writingFor = null;
+            renderVouches('given');
+            showToast('Vouch posted');
+        }
+
+        const LANGUAGES = { en: 'English', hi: 'हिन्दी' };
+        const REGIONS = { IN: 'India', US: 'United States', GB: 'United Kingdom', AE: 'United Arab Emirates', SG: 'Singapore', AU: 'Australia' };
+        const prefs = { language: 'en', region: 'IN', currency: 'INR' };
+        try { Object.assign(prefs, JSON.parse(localStorage.getItem('viacoPrefs')) || {}); } catch (e) {}
+        const HINDI = { 'Home': 'होम', 'Feed': 'फ़ीड', 'Messages': 'संदेश', 'Explore': 'खोजें', 'Trips': 'यात्राएँ', 'Join requests': 'शामिल होने के अनुरोध', 'Menu': 'मेनू', 'Host a Route': 'यात्रा होस्ट करें', 'View profile': 'प्रोफ़ाइल देखें' };
+        const locale = () => `${prefs.language}-${prefs.region}`;
+
+        function showMoney(amount, from) {
+            const value = convertCurrency(amount, from, prefs.currency).numeric;
+            const text = new Intl.NumberFormat(locale(), { style: 'currency', currency: prefs.currency, maximumFractionDigits: 0 }).format(value);
+            return from === prefs.currency ? text : `≈ ${text}`;
+        }
+        const showPrice = r => `${showMoney(getRouteBaseAmount(r), getRouteBaseCurrency(r))}/${prefs.language === 'hi' ? 'सीट' : 'seat'}`;
+
+        function showDates(r) {
+            const start = parseISO(r.dateISO);
+            const end = parseISO(addDaysISO(r.dateISO, (r.durationDays || guessDurationFromLabel(r.dateLabel) || 1) - 1));
+            return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).formatRange(start, end);
+        }
+
+        function applyLanguage() {
+            document.documentElement.lang = prefs.language;
+            document.querySelectorAll('.nav-item span, #sidebarTriggerBtn span, header button span, #nav-profile span span').forEach(el => {
+                if (el.children.length) return;
+                const english = el.dataset.en || el.textContent.trim();
+                if (!HINDI[english]) return;
+                el.dataset.en = english;
+                el.textContent = prefs.language === 'hi' ? HINDI[english] : english;
+            });
+        }
+
+        function savePreferences() {
+            ['language', 'region', 'currency'].forEach(k => prefs[k] = document.getElementById('pref-' + k).value);
+            try { localStorage.setItem('viacoPrefs', JSON.stringify(prefs)); } catch (e) {}
+            applyLanguage();
+            syncAllRouteViews();
+            renderProfileModal();
+            showToast('Preferences saved');
+        }
+
+        function preferencesSection() {
+            const select = (key, label, options) => `<label class="block text-xs text-slate-400">${label}<select id="pref-${key}" class="mt-1 w-full bg-[#070B14] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">${options.map(([v, t]) => `<option value="${v}" ${prefs[key] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+            const currencyName = new Intl.DisplayNames([prefs.language], { type: 'currency' });
+            return `<section class="rounded-2xl bg-[#0E1525] border border-white/[0.08] p-4">
+                <h4 class="font-display text-sm font-bold text-white mb-3">Language, region and currency</h4>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    ${select('language', 'Language', Object.entries(LANGUAGES))}
+                    ${select('region', 'Region', Object.entries(REGIONS))}
+                    ${select('currency', 'Currency', Object.keys(CURRENCY_CONFIG).map(c => [c, `${c}, ${currencyName.of(c)}`]))}
+                </div>
+                <p class="text-xs text-slate-500 mt-3">Hindi covers the menu and top bar for now. Converted prices (≈) use sample rates; the host's currency is what you pay.</p>
+                <button type="button" onclick="savePreferences()" class="mt-3 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Save preferences</button>
+            </section>`;
+        }
+
         function renderProfileModal() {
-            const body = document.getElementById('profileModalBody');
-            const name = currentUser ? currentUser.name : 'Guest Explorer';
-            const email = currentUser ? currentUser.email : 'Sign in to sync your verified Government ID & vouches';
-            const initials = currentUser ? currentUser.initials : 'GE';
+            const u = currentUser;
+            const hosted = ROUTES.filter(r => r.host === 'You (Host)');
+            const box = 'rounded-2xl bg-[#0E1525] border border-white/[0.08] p-4';
+            const h = t => `<h4 class="font-display text-sm font-bold text-white mb-3">${t}</h4>`;
+            const input = 'mt-1 w-full bg-[#070B14] border border-white/[0.12] focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white focus:outline-none';
+            const filled = ['city', 'bio', 'languages', 'style', 'pace', 'emergency'].filter(k => profile[k]).length + (u ? 1 : 0);
+            const percent = Math.round(filled / 7 * 100);
+            const check = (label, done, note) => `<li class="flex justify-between gap-3 py-2 border-b border-white/[0.06] last:border-0"><span class="text-slate-200">${label}</span><span class="${done ? 'text-emerald-300' : 'text-slate-500'}">${note}</span></li>`;
 
-            body.innerHTML = `
-                <div class="flex items-center gap-3.5">
-                    <div class="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center font-display font-extrabold text-base">
-                        ${initials}
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <h4 class="font-display text-base font-bold text-white truncate">${name}</h4>
-                            ${currentUser ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ ID Verified</span>' : ''}
-                        </div>
-                        <p class="text-xs text-slate-400 truncate">${email}</p>
-                    </div>
-                </div>
+            const about = editingProfile ? `
+                <label class="block text-xs text-slate-400">About you<textarea data-profile="bio" rows="3" maxlength="300" class="${input}">${escapeHtml(profile.bio)}</textarea></label>
+                ${PROFILE_FIELDS.map(([k, label]) => `<label class="block text-xs text-slate-400 mt-2">${label}<input data-profile="${k}" value="${escapeHtml(profile[k]).replace(/"/g, '&quot;')}" class="${input}"></label>`).join('')}
+                <div class="flex justify-end gap-2 mt-3">
+                    <button type="button" onclick="editingProfile = false; renderProfileModal()" class="px-4 py-2 rounded-xl text-sm text-slate-300 border border-white/[0.12]">Cancel</button>
+                    <button type="button" onclick="saveProfile()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Save profile</button>
+                </div>` : `
+                <p class="text-sm ${profile.bio ? 'text-slate-200' : 'text-slate-500'} break-words">${escapeHtml(profile.bio) || 'Add a few lines so hosts know who they are travelling with.'}</p>
+                <dl class="mt-3 text-sm">${PROFILE_FIELDS.map(([k, label]) => `<div class="py-1.5"><dt class="text-xs text-slate-500">${label}</dt><dd class="text-slate-200 break-words">${escapeHtml(profile[k]) || 'Not added'}</dd></div>`).join('')}</dl>
+                <button type="button" onclick="editingProfile = true; renderProfileModal()" class="mt-2 px-4 py-2 rounded-xl text-sm font-semibold text-emerald-300 border border-emerald-500/40">Edit profile</button>`;
 
-                <div class="grid grid-cols-3 gap-2.5 bg-[#070B14] border border-white/[0.07] rounded-xl p-3 text-center">
-                    <div>
-                        <span class="block font-display text-base font-extrabold text-white">${currentUser ? '4' : '0'}</span>
-                        <span class="text-[10px] text-slate-400">Vouches</span>
-                    </div>
-                    <div class="border-x border-white/[0.07]">
-                        <span class="block font-display text-base font-extrabold text-emerald-400">${requestedRouteIds.size}</span>
-                        <span class="text-[10px] text-slate-400">Requested</span>
-                    </div>
-                    <div>
-                        <span class="block font-display text-base font-extrabold text-white">${ROUTES.filter(r => r.host === 'You (Host)').length}</span>
-                        <span class="text-[10px] text-slate-400">Hosted</span>
-                    </div>
-                </div>
+            const stat = (n, label, action) => `<button type="button" onclick="closeProfileModal(); ${action}" class="${box} text-left hover:border-emerald-500/40"><span class="block font-display text-2xl font-extrabold text-white">${n}</span><span class="text-xs text-slate-400">${label}</span></button>`;
 
-                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 space-y-2">
-                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Verified Route Trust Trail</span>
-                    <div class="flex flex-wrap gap-1.5 text-[11px]">
-                        <span class="px-2 py-0.5 rounded bg-white/[0.04] text-slate-300 border border-white/[0.06]">✓ Bengaluru → Gokarna</span>
-                        <span class="px-2 py-0.5 rounded bg-white/[0.04] text-slate-300 border border-white/[0.06]">✓ Manali → Spiti</span>
+            document.getElementById('profileModalBody').innerHTML = `
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-display text-xl font-extrabold">${escapeHtml(u ? u.initials : 'GE')}</div>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-display text-2xl font-extrabold text-white truncate">${escapeHtml(u ? u.name : 'Guest Explorer')}</p>
+                        <p class="text-sm text-slate-400 truncate">${u ? escapeHtml(u.email) : 'Log in to keep your trips and get verified'}</p>
                     </div>
+                    ${u ? `<button type="button" onclick="signOutUser()" class="px-4 py-2 rounded-xl text-sm text-slate-300 border border-white/[0.12]">Sign out</button>`
+                        : `<button type="button" onclick="closeProfileModal(); openLoginModal('login')" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950">Log in or sign up</button>`}
                 </div>
-
-                <div class="pt-1 flex justify-end gap-2">
-                    ${currentUser ? `
-                        <button onclick="signOutUser()" class="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-red-500/20 text-slate-300 hover:text-red-300 border border-white/[0.08] hover:border-red-500/35 font-semibold text-xs transition-all">
-                            Sign out
-                        </button>
-                    ` : `
-                        <button onclick="closeProfileModal(); openLoginModal('login');" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-all">
-                            Log in or Sign up to Verify ID
-                        </button>
-                    `}
+                <div>
+                    <p class="text-xs text-slate-400 mb-1.5">Profile ${percent}% complete</p>
+                    <div class="h-1.5 rounded-full bg-white/10"><div class="h-full rounded-full bg-emerald-400" style="width:${percent}%"></div></div>
                 </div>
-            `;
+                <div class="grid grid-cols-3 gap-3">
+                    ${stat(hosted.length, 'Trips hosted', 'openTripsModal()')}
+                    ${stat(requestedRouteIds.size, 'Active requests', 'openTripsModal()')}
+                    ${stat(hostQueue().filter(q => q.status === 'pending').length, 'Awaiting your reply', 'openRequestsModal()')}
+                </div>
+                ${preferencesSection()}
+                <div class="grid gap-4 md:grid-cols-5 items-start">
+                    <section class="${box} md:col-span-3">${h('About')}${about}</section>
+                    <div class="md:col-span-2 space-y-4">
+                        <section class="${box}">${h('Verification')}<ul class="text-sm">
+                            ${check('Email', false, u ? 'Not confirmed' : 'Not added')}
+                            ${check('Phone', false, 'Not added')}
+                            ${check('Government ID', false, 'Not verified')}
+                            ${check('Selfie match', false, 'Not verified')}
+                        </ul></section>
+                        <section class="${box}">${h('Vouches from co-travelers')}<p class="text-sm text-slate-400">${vouches.received.filter(v => !v.hidden).length} sample vouches. ${vouches.toGive.length} waiting for yours.</p>
+                        <button type="button" onclick="renderVouches('received')" class="mt-3 px-4 py-2 rounded-xl text-sm font-semibold text-emerald-300 border border-emerald-500/40">Open vouches</button></section>
+                    </div>
+                </div>`;
         }
 
         // ------------------------------------------------------------------
@@ -2487,7 +2597,7 @@
 
                 let detailText = '';
                 if (st.exactSeats > 0) {
-                    detailText = `<span class="text-emerald-300 font-semibold">${st.exactSeats} exact seat${st.exactSeats > 1 ? 's' : ''}</span> (avg. ₹${st.avgCost.toLocaleString('en-IN')})`;
+                    detailText = `<span class="text-emerald-300 font-semibold">${st.exactSeats} exact seat${st.exactSeats > 1 ? 's' : ''}</span> (avg. ${showMoney(st.avgCost, 'INR')})`;
                 } else if (st.overlapSeats > 0) {
                     detailText = `<span class="text-amber-300 font-semibold">${st.overlapSeats} corridor seat${st.overlapSeats > 1 ? 's' : ''}</span>`;
                 } else if (st.destSeats > 0) {
@@ -2510,7 +2620,7 @@
                     strip.innerHTML = `<span class="text-slate-400"><strong class="text-slate-200">${shortDt}</strong> · No routes posted yet — click to host this date.</span>`;
                 } else {
                     const parts = [];
-                    if (st.exactSeats > 0) parts.push(`<span class="text-emerald-300 font-semibold">${st.exactSeats} exact seat${st.exactSeats > 1 ? 's' : ''}</span> (avg. ₹${st.avgCost.toLocaleString('en-IN')})`);
+                    if (st.exactSeats > 0) parts.push(`<span class="text-emerald-300 font-semibold">${st.exactSeats} exact seat${st.exactSeats > 1 ? 's' : ''}</span> (avg. ${showMoney(st.avgCost, 'INR')})`);
                     if (st.overlapSeats > 0) parts.push(`<span class="text-amber-300 font-semibold">${st.overlapSeats} overlap</span>`);
                     if (st.destSeats > 0) parts.push(`<span class="text-violet-300 font-semibold">${st.destSeats} arriving in ${toCity || 'dest'}</span>`);
                     strip.innerHTML = `<div class="text-[11px] text-slate-200"><strong class="text-white">${shortDt}</strong> · ${parts.join(' · ')}</div>`;
@@ -2855,11 +2965,11 @@
                                 <div class="text-[11px] text-slate-400">${r.host} · ${r.vouches} vouches</div>
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${badgeStyle}">${r.cost}</span>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md border ${badgeStyle}">${showPrice(r)}</span>
                     </div>
                     ${stopsTrail}
                     <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span>${r.mode} · <strong class="text-white">${r.dateLabel}</strong></span>
+                        <span>${r.mode} · <strong class="text-white">${showDates(r)}</strong></span>
                         <span class="font-semibold text-emerald-300">${r.seats} seat${r.seats > 1 ? 's' : ''} left →</span>
                     </div>
                 </div>
@@ -2888,7 +2998,7 @@
                         <div class="space-y-3.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] font-semibold text-slate-200">${r.mode}</span>
-                                <span class="text-xs font-medium text-slate-400">${r.dateLabel}</span>
+                                <span class="text-xs font-medium text-slate-400">${showDates(r)}</span>
                             </div>
 
                             <div>
@@ -2903,7 +3013,7 @@
                             <div class="grid grid-cols-2 gap-2 bg-[#070B14] rounded-xl p-2.5 border border-white/[0.05]">
                                 <div>
                                     <span class="block text-[10px] uppercase tracking-wider text-slate-500">Est. Split</span>
-                                    <span class="text-sm font-bold text-white">${r.cost}</span>
+                                    <span class="text-sm font-bold text-white">${showPrice(r)}</span>
                                 </div>
                                 <div class="border-l border-white/[0.06] pl-2.5">
                                     <span class="block text-[10px] uppercase tracking-wider text-slate-500">Availability</span>
@@ -3621,6 +3731,10 @@
             renderHostItineraryRows(DEFAULT_HOST_ITINERARY);
             const m = document.getElementById('hostModal');
             m.classList.remove('hidden'); m.classList.add('flex');
+            const curr = document.getElementById('hostCurrency'), cost = document.getElementById('hostCostNum');
+            cost.value = Math.round(convertCurrency(cost.value, curr.value, prefs.currency).numeric);
+            curr.value = prefs.currency;
+            updateHostCostCurrencyUI();
         }
 
         function openEditRouteModal(routeId) {
@@ -3819,7 +3933,7 @@
             const fallbackItems = [
                 {
                     title: `Day 1: Depart ${r.from}`,
-                    description: `Morning meetup in ${r.from} (${r.dateLabel}). ${r.mode || 'Shared route'} check-in and luggage load-up.`
+                    description: `Morning meetup in ${r.from} (${showDates(r)}). ${r.mode || 'Shared route'} check-in and luggage load-up.`
                 },
                 {
                     title: midStops ? `Corridor Stops (${midStops})` : `Scenic Highway Leg to ${r.to}`,
@@ -3836,6 +3950,7 @@
         }
 
         function openTripDetailModal(routeId) {
+            document.getElementById('tripDetailModal').dataset.id = routeId;
             const r = ROUTES.find(item => item.id === routeId);
             if (!r) return;
 
@@ -3846,9 +3961,10 @@
             const baseAmount = getRouteBaseAmount(r);
             const totalSeats = Math.max(r.totalSeats || (r.seats + 1), r.seats + 1);
             const totalEstimate = baseAmount * totalSeats;
-            const targetCurrency = (r.targetCurrency && CURRENCY_CONFIG[r.targetCurrency] && r.targetCurrency !== baseCurrency)
+            let targetCurrency = (r.targetCurrency && CURRENCY_CONFIG[r.targetCurrency] && r.targetCurrency !== baseCurrency)
                 ? r.targetCurrency
                 : (baseCurrency === 'INR' ? 'USD' : 'INR');
+            if (prefs.currency !== baseCurrency) targetCurrency = prefs.currency;
 
             const convPerSeat = convertCurrency(baseAmount, baseCurrency, targetCurrency);
             const convTotal = convertCurrency(totalEstimate, baseCurrency, targetCurrency);
@@ -3905,7 +4021,7 @@
                     <div>
                         <div class="flex flex-wrap items-center gap-2 mb-1.5">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                ${escapeHtml(r.dateLabel)}
+                                ${escapeHtml(showDates(r))}
                             </span>
                             ${isOwner ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Your Hosted Route</span>' : ''}
                         </div>
@@ -4041,6 +4157,27 @@
                     ${joinedChipsHtml}
                 </div>
 
+                ${isReq && joinMessages.has(r.id) ? `
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5 mb-3">
+                    <p class="text-xs text-slate-400">Your message to ${escapeHtml(r.host)}</p>
+                    <p class="text-sm text-slate-200 mt-1 whitespace-pre-wrap break-words">${escapeHtml(joinMessages.get(r.id))}</p>
+                </div>` : ''}
+
+                ${!isOwner && !isReq && r.seats > 0 ? `
+                <div id="joinComposer" class="hidden rounded-xl bg-[#070B14] border border-emerald-500/30 p-3.5 mb-1">
+                    <label for="joinMessageInput" class="block text-sm font-semibold text-white">Message to ${escapeHtml(r.host)} <span class="font-normal text-slate-400">(optional)</span></label>
+                    <textarea id="joinMessageInput" rows="3" maxlength="300" oninput="document.getElementById('joinMessageCount').textContent = this.value.length"
+                        placeholder="Introduce yourself, your pickup point, luggage, or any questions"
+                        class="mt-2 w-full resize-none bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none"></textarea>
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-500"><span id="joinMessageCount">0</span>/300</span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="closeJoinComposer()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white border border-white/[0.1]">Cancel</button>
+                            <button type="button" onclick="sendJoinRequest('${r.id}')" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm">Send request</button>
+                        </div>
+                    </div>
+                </div>` : ''}
+
                 <!-- Action CTA -->
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div class="text-xs text-slate-400">
@@ -4052,13 +4189,13 @@
                             Edit Route Details
                         </button>
                     ` : `
-                        <button type="button" onclick="toggleSeatRequest('${r.id}')" ${r.seats <= 0 && !isReq ? 'disabled' : ''}
+                        <button type="button" id="joinRequestBtn" onclick="${isReq || requests.get(r.id)?.status === 'declined' ? `openRequestPage('${r.id}')` : 'openJoinComposer()'}" ${r.seats <= 0 && !isReq ? 'disabled' : ''}
                             class="px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${isReq
                                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-red-500/20 hover:text-red-300 hover:border-red-500/40'
                                 : (r.seats <= 0
                                     ? 'bg-slate-800 text-slate-500 border border-white/[0.08] cursor-not-allowed'
                                     : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 active:scale-95')}">
-                            ${isReq ? 'Seat Requested ✓ (Withdraw)' : (r.seats <= 0 ? 'Route Full (0 Seats Left)' : 'Request to Join')}
+                            ${isReq ? 'View request status' : (requests.get(r.id)?.status === 'declined' ? 'Request declined' : r.seats <= 0 ? 'Route Full (0 Seats Left)' : 'Request to Join')}
                         </button>
                     `}
                 </div>
@@ -4073,33 +4210,233 @@
             m.classList.add('hidden'); m.classList.remove('flex');
         }
 
+        function openJoinComposer() {
+            document.getElementById('joinComposer').classList.remove('hidden');
+            document.getElementById('joinRequestBtn').classList.add('hidden');
+            const input = document.getElementById('joinMessageInput');
+            input.focus();
+            input.scrollIntoView({ block: 'nearest' });
+        }
+
+        function closeJoinComposer() {
+            document.getElementById('joinComposer').classList.add('hidden');
+            document.getElementById('joinRequestBtn').classList.remove('hidden');
+        }
+
+        function sendJoinRequest(routeId) {
+            const r = ROUTES.find(item => item.id === routeId);
+            if (!r || requestedRouteIds.has(routeId)) return;
+            const text = document.getElementById('joinMessageInput').value.trim();
+            if (text && r.seats > 0) {
+                joinMessages.set(routeId, text);
+                demoMessages.push({
+                    id: 'join_' + routeId,
+                    route: `${r.from} → ${r.to} (${showDates(r)}) · Join request to ${r.host}`,
+                    sender: currentUser ? currentUser.name : 'You',
+                    initials: currentUser ? currentUser.initials : 'YO',
+                    time: 'Just now',
+                    text
+                });
+            }
+            toggleSeatRequest(routeId);
+        }
+
+        const REQUEST_STATUS = {
+            pending:   { label: 'Waiting for host', cls: 'bg-amber-500/15 text-amber-300', help: 'No seat is held yet. You can cancel at any time.' },
+            accepted:  { label: 'Accepted', cls: 'bg-emerald-500/15 text-emerald-300', help: 'Your seat is reserved. If your plans change, cancel early so someone else can take it.' },
+            declined:  { label: 'Declined', cls: 'bg-red-500/15 text-red-300', help: 'The host could not take you on this trip. Try another one going your way.' },
+            cancelled: { label: 'Cancelled', cls: 'bg-slate-500/20 text-slate-300', help: 'You cancelled this request. You can ask again while seats are open.' }
+        };
+        const nowLabel = () => new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+        const myName = () => currentUser ? currentUser.name : 'You';
+
         function toggleSeatRequest(routeId) {
             const r = ROUTES.find(item => item.id === routeId);
             if (!r) return;
-            if (!Array.isArray(r.joinedTravelers)) r.joinedTravelers = [];
-            const myName = currentUser ? currentUser.name : 'You';
-
-            if (requestedRouteIds.has(routeId)) {
-                requestedRouteIds.delete(routeId);
-                const maxOpen = Math.max((r.totalSeats || 4) - 1, r.seats + 1);
-                r.seats = Math.min(maxOpen, r.seats + 1);
-                r.joinedTravelers = r.joinedTravelers.filter(n => n !== myName);
-                showToast(`Seat request withdrawn · ${r.seats} seat${r.seats === 1 ? '' : 's'} now open`);
-            } else {
-                if (r.seats <= 0) {
-                    showToast('No open seats left on this route');
-                    return;
-                }
-                requestedRouteIds.add(routeId);
-                r.seats = Math.max(0, r.seats - 1);
-                if (!r.joinedTravelers.includes(myName)) {
-                    r.joinedTravelers.push(myName);
-                }
-                showToast(`Seat confirmed! Remaining seats updated to ${r.seats}.`);
-            }
-
+            if (requestedRouteIds.has(routeId)) return openRequestPage(routeId);
+            if (r.seats <= 0) return showToast('No open seats left on this route');
+            requestedRouteIds.add(routeId);
+            requests.set(routeId, { status: 'pending', sentAt: nowLabel() });
+            showToast(joinMessages.has(routeId) ? `Request and message sent to ${r.host}` : `Request sent to ${r.host}`);
             syncAllRouteViews();
             openTripDetailModal(routeId);
+        }
+
+        function cancelRequest(routeId) {
+            const r = ROUTES.find(item => item.id === routeId);
+            const q = requests.get(routeId);
+            if (!r || !q || !requestedRouteIds.has(routeId)) return;
+            if (q.status === 'accepted') {
+                r.seats += 1;
+                r.joinedTravelers = (r.joinedTravelers || []).filter(n => n !== q.name);
+            }
+            q.status = 'cancelled';
+            q.cancelledAt = nowLabel();
+            requestedRouteIds.delete(routeId);
+            joinMessages.delete(routeId);
+            demoMessages = demoMessages.filter(m => m.id !== 'join_' + routeId);
+            syncAllRouteViews();
+            renderTripsModal(routeId);
+            showToast('Request cancelled');
+        }
+
+        // Prototype only: stands in for the host's reply until there is a backend
+        function simulateHostReply(routeId, status) {
+            const r = ROUTES.find(item => item.id === routeId);
+            const q = requests.get(routeId);
+            if (!r || !q || q.status !== 'pending') return;
+            if (status === 'accepted') {
+                if (r.seats <= 0) return showToast('This trip is now full');
+                r.seats -= 1;
+                q.name = myName();
+                (r.joinedTravelers = r.joinedTravelers || []).push(q.name);
+            } else {
+                requestedRouteIds.delete(routeId);
+            }
+            q.status = status;
+            q.repliedAt = nowLabel();
+            syncAllRouteViews();
+            renderTripsModal(routeId);
+        }
+
+        // Host side. Sample data stands in for other travelers until there is a backend
+        ROUTES.push({ ...ROUTES.find(r => r.id === 'v6'), id: 'host1', isUserHosted: true, trending: false, host: 'You (Host)', initials: 'YO',
+            dateISO: '2027-01-16', dateLabel: 'Jan 16–19', seats: 2, totalSeats: 3, joinedTravelers: [], completedRoutes: ['New Verified Host'],
+            note: 'Sample trip you are hosting.' });
+        const incoming = [
+            { id: 'i1', routeId: 'host1', name: 'Meera K.', sentAt: 'Today, 9:15 AM', status: 'pending', message: 'Can you pick me up near Silk Board? I have one backpack.' },
+            { id: 'i2', routeId: 'host1', name: 'Kabir D.', sentAt: 'Yesterday, 6:40 PM', status: 'pending', message: '' }
+        ];
+        const replyDrafts = {};
+        let declineArmed = null;
+
+        function hostQueue() {
+            // The last group lets you answer your own outgoing requests as that host (demo only)
+            const mine = [...requests].map(([routeId, q]) => ({ ...q, id: 'me_' + routeId, routeId, name: myName(), own: true, message: joinMessages.get(routeId) || '' }));
+            return [...incoming, ...mine];
+        }
+
+        function updateRequestsBadge() {
+            const waiting = hostQueue().filter(q => q.status === 'pending').length;
+            document.getElementById('requestsBadge').textContent = waiting;
+            document.getElementById('menuAlertDot').classList.toggle('hidden', !waiting);
+        }
+
+        function openRequestsModal() {
+            setActiveNavItem('nav-requests');
+            closeSidebar();
+            closeTripsModal();
+            declineArmed = null;
+            renderRequestsModal();
+            document.getElementById('requestsModal').classList.replace('hidden', 'flex');
+        }
+
+        function closeRequestsModal() {
+            document.getElementById('requestsModal').classList.replace('flex', 'hidden');
+        }
+
+        function renderRequestsModal() {
+            updateRequestsBadge();
+            const card = q => {
+                const r = ROUTES.find(x => x.id === q.routeId);
+                const st = REQUEST_STATUS[q.status];
+                const full = r.seats <= 0;
+                return `<article class="rounded-xl bg-[#070B14] border border-white/[0.08] p-3.5 space-y-2.5">
+                    <div class="flex justify-between items-start gap-3">
+                        <div><p class="text-sm font-bold text-white">${escapeHtml(q.name)}</p>
+                        <p class="text-xs text-slate-400">${escapeHtml(r.from)} → ${escapeHtml(r.to)}, ${escapeHtml(showDates(r))}. ${r.seats} open seat${r.seats === 1 ? '' : 's'}</p>
+                        <p class="text-[11px] text-slate-500">Requested ${q.sentAt}${q.own ? `. Demo: you are answering as ${escapeHtml(r.host)}` : ''}</p></div>
+                        <span class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-semibold ${st.cls}">${q.status === 'pending' ? 'Needs reply' : st.label}</span>
+                    </div>
+                    <p class="text-sm text-slate-200 break-words">${q.message ? escapeHtml(q.message) : '<span class="text-slate-500">No message</span>'}</p>
+                    ${q.reply ? `<p class="text-xs text-slate-300 break-words border-l-2 border-emerald-500/50 pl-2.5">Host reply: ${escapeHtml(q.reply)}</p>` : ''}
+                    ${q.status === 'pending' ? `
+                    <label class="block text-xs text-slate-400">Reply (optional)
+                        <textarea rows="2" maxlength="300" oninput="replyDrafts['${q.id}'] = this.value" class="mt-1 w-full resize-none bg-[#0E1525] border border-white/[0.1] focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">${escapeHtml(replyDrafts[q.id] || '')}</textarea>
+                    </label>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="respondToRequest('${q.id}','declined')" class="px-4 py-2 rounded-xl text-sm font-semibold border border-red-500/40 text-red-300">${declineArmed === q.id ? 'Confirm decline' : 'Decline'}</button>
+                        <button type="button" onclick="respondToRequest('${q.id}','accepted')" ${full ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-sm font-bold ${full ? 'bg-slate-800 text-slate-500' : 'bg-emerald-500 text-slate-950'}">${full ? 'Trip full' : 'Accept'}</button>
+                    </div>` : ''}
+                </article>`;
+            };
+            const all = hostQueue();
+            const waiting = all.filter(q => q.status === 'pending');
+            const done = all.filter(q => q.status !== 'pending');
+            document.getElementById('requestsBody').innerHTML =
+                (waiting.map(card).join('') || '<p class="text-sm text-slate-400">No requests waiting for your reply.</p>') +
+                (done.length ? '<h4 class="text-sm font-bold text-white pt-2">Answered and cancelled</h4>' + done.map(card).join('') : '');
+        }
+
+        function respondToRequest(id, status) {
+            const q = hostQueue().find(x => x.id === id);
+            if (!q || q.status !== 'pending') return;
+            if (status === 'declined' && declineArmed !== id) { declineArmed = id; return renderRequestsModal(); }
+            const r = ROUTES.find(x => x.id === q.routeId);
+            if (status === 'accepted' && r.seats <= 0) return showToast('This trip is now full');
+            const reply = (replyDrafts[id] || '').trim();
+            let target;
+            if (q.own) {
+                simulateHostReply(q.routeId, status);
+                target = requests.get(q.routeId);
+            } else {
+                target = incoming.find(x => x.id === id);
+                target.status = status;
+                if (status === 'accepted') {
+                    r.seats -= 1;
+                    (r.joinedTravelers = r.joinedTravelers || []).push(q.name);
+                }
+                syncAllRouteViews();
+            }
+            target.reply = reply;
+            if (reply) demoMessages.push({ id: 'reply_' + id, route: `${r.from} → ${r.to} (${showDates(r)}) · Reply to ${q.name}`,
+                sender: q.own ? r.host : myName(), initials: q.own ? r.initials : (currentUser ? currentUser.initials : 'YO'), time: 'Just now', text: reply });
+            delete replyDrafts[id];
+            declineArmed = null;
+            renderRequestsModal();
+            showToast(`Request ${status}${reply ? ', reply sent' : ''}`);
+        }
+
+        function openRequestPage(routeId) {
+            closeTripDetailModal();
+            openTripsModal();
+            renderTripsModal(routeId);
+        }
+
+        function renderRequestPage(r, q) {
+            const st = REQUEST_STATUS[q.status];
+            const active = requestedRouteIds.has(r.id);
+            const step = (title, when) => `<li class="flex justify-between gap-3 border-l-2 ${when ? 'border-emerald-400 text-white' : 'border-white/10 text-slate-500'} pl-3 py-1.5"><span>${title}</span><span class="text-slate-400">${when || ''}</span></li>`;
+            const btn = 'px-4 py-2 rounded-xl text-sm font-semibold border border-white/[0.12]';
+            return `
+                <button type="button" onclick="renderTripsModal()" class="text-sm text-emerald-300 font-semibold">← All trips</button>
+                <div>
+                    <h4 class="font-display text-xl font-bold text-white">${escapeHtml(r.from)} → ${escapeHtml(r.to)}</h4>
+                    <p class="text-xs text-slate-400 mt-1">${escapeHtml(showDates(r))}, ${escapeHtml(r.mode)}, hosted by ${escapeHtml(r.host)}, ${escapeHtml(showPrice(r))}</p>
+                </div>
+                <div class="rounded-xl bg-[#070B14] border border-white/[0.07] p-3.5">
+                    <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${st.cls}">${st.label}</span>
+                    <p class="text-sm text-slate-300 mt-2">${st.help}</p>
+                    <ol class="mt-3 text-xs">
+                        ${step('Request sent', q.sentAt)}
+                        ${step(q.status === 'declined' ? 'Host declined' : 'Host accepted', q.repliedAt)}
+                        ${q.cancelledAt ? step('You cancelled', q.cancelledAt) : ''}
+                    </ol>
+                </div>
+                ${joinMessages.has(r.id) ? `<div class="text-sm text-slate-200 break-words"><p class="text-xs text-slate-400">Your message</p>${escapeHtml(joinMessages.get(r.id))}</div>` : ''}
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="closeTripsModal(); openTripDetailModal('${r.id}')" class="${btn} text-white">View trip details</button>
+                    ${active ? `<button type="button" onclick="this.classList.add('hidden'); document.getElementById('cancelConfirm').classList.remove('hidden')" class="${btn} text-red-300">Cancel request</button>` : ''}
+                </div>
+                <div id="cancelConfirm" class="hidden rounded-xl border border-red-500/40 p-3.5">
+                    <p class="text-sm text-white">${q.status === 'accepted' ? 'Cancel your reserved seat? It will open up for others.' : 'Cancel this request?'}</p>
+                    <div class="flex gap-2 mt-2.5">
+                        <button type="button" onclick="cancelRequest('${r.id}')" class="${btn} bg-red-500/20 text-red-200">Yes, cancel request</button>
+                        <button type="button" onclick="renderTripsModal('${r.id}')" class="${btn} text-slate-300">Keep it</button>
+                    </div>
+                </div>
+                ${q.reply ? `<div class="text-sm text-slate-200 break-words"><p class="text-xs text-slate-400">Reply from ${escapeHtml(r.host)}</p>${escapeHtml(q.reply)}</div>` : ''}
+                ${q.status === 'pending' ? `<button type="button" onclick="openRequestsModal()" class="text-xs text-slate-400 underline">Demo: answer this as the host</button>` : ''}`;
         }
 
         function simulateTravelerJoin(routeId) {
@@ -4121,6 +4458,7 @@
         }
 
         function syncAllRouteViews() {
+            updateRequestsBadge();
             updateLivePulseCounters();
             updateSidebarBadges();
             renderTrendingRail();
@@ -4202,34 +4540,9 @@
         }
 
         function updateHeaderAuthIcon() {
-            const btn = document.getElementById('loginNavBtn');
-            const statusEl = document.getElementById('sidebarUserStatus');
-            const profileLbl = document.getElementById('sidebarProfileLabel');
-
-            if (currentUser) {
-                if (btn) {
-                    btn.title = `${currentUser.name} · View Profile`;
-                    btn.setAttribute('aria-label', `${currentUser.name} Profile`);
-                    btn.innerHTML = `
-                        <span class="font-display text-xs font-extrabold text-emerald-300">${escapeHtml(currentUser.initials)}</span>
-                        <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#070B14]"></span>
-                    `;
-                }
-                if (statusEl) statusEl.textContent = currentUser.name;
-                if (profileLbl) profileLbl.textContent = currentUser.name.split(' ')[0];
-            } else {
-                if (btn) {
-                    btn.title = 'Log in / Sign up';
-                    btn.setAttribute('aria-label', 'Log in or Sign up');
-                    btn.innerHTML = `
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
-                        </svg>
-                    `;
-                }
-                if (statusEl) statusEl.textContent = 'Guest Explorer';
-                if (profileLbl) profileLbl.textContent = 'Profile';
-            }
+            document.querySelectorAll('[data-avatar]').forEach(el => el.textContent = currentUser ? currentUser.initials : 'G');
+            document.getElementById('sidebarUserStatus').textContent = currentUser ? currentUser.name : 'Guest Explorer';
+            document.getElementById('menuAuthBtn').textContent = currentUser ? 'Sign out' : 'Log in or sign up';
         }
 
         function handleLoginSubmit(e) {
@@ -4279,6 +4592,7 @@
             closeMessagesModal();
             closeTripsModal();
             closeProfileModal();
+            closeRequestsModal();
         });
 
         // ------------------------------------------------------------------
@@ -4653,7 +4967,7 @@
                 hoveredRouteId = hit.route.id;
                 canvas.style.cursor = 'pointer';
                 document.getElementById('ttRoute').textContent = `${hit.route.from} → ${hit.route.to}`;
-                document.getElementById('ttMeta').textContent = `${hit.route.dateLabel} · ${hit.route.seats} seat${hit.route.seats === 1 ? '' : 's'} left · ${hit.route.cost}`;
+                document.getElementById('ttMeta').textContent = `${showDates(hit.route)} · ${hit.route.seats} seat${hit.route.seats === 1 ? '' : 's'} left · ${showPrice(hit.route)}`;
                 const badge = document.getElementById('ttTierBadge');
                 badge.textContent = hit.tier === 'exact' ? 'Exact' : (hit.tier === 'overlap' ? 'Overlap' : (hit.tier === 'destination' ? 'Destination' : 'Live'));
                 tooltipEl.style.left = Math.min(window.innerWidth - 290, e.clientX + 16) + 'px';
@@ -4769,6 +5083,45 @@
         // 11. INITIALIZATION
         // ------------------------------------------------------------------
         let __viacoInitDone = false;
+        // Page routing: each page has its own address, so Back, refresh and bookmarks behave
+        const PAGES = {
+            profile: ['profileModal', () => openProfileModal(), () => closeProfileModal()],
+            trips: ['tripsModal', () => openTripsModal(), () => closeTripsModal()],
+            requests: ['requestsModal', () => openRequestsModal(), () => closeRequestsModal()],
+            messages: ['messagesModal', () => openMessagesModal(), () => closeMessagesModal()],
+            host: ['hostModal', () => openHostModal(), () => closeHostModal()],
+            trip: ['tripDetailModal', id => openTripDetailModal(id), () => closeTripDetailModal()]
+        };
+        const isOpen = name => !document.getElementById(PAGES[name][0]).classList.contains('hidden');
+        const closePages = except => Object.keys(PAGES).forEach(n => { if (n !== except && isOpen(n)) PAGES[n][2](); });
+        let currentPage = '';
+
+        function syncAddress() {
+            const open = Object.keys(PAGES).filter(isOpen);
+            const name = open.find(n => n !== currentPage) || open[0] || '';
+            closePages(name);
+            currentPage = name;
+            document.body.style.overflow = name ? 'hidden' : '';
+            const hash = !name ? '' : name === 'trip' ? `#trip-${document.getElementById('tripDetailModal').dataset.id}` : `#${name}`;
+            if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);
+        }
+
+        function showFromAddress() {
+            const [name, ...rest] = location.hash.slice(1).split('-');
+            closePages(name);
+            if (PAGES[name] && !isOpen(name)) PAGES[name][1](rest.join('-'));
+            currentPage = Object.keys(PAGES).find(isOpen) || '';
+            document.body.style.overflow = currentPage ? 'hidden' : '';
+        }
+
+        function initRouting() {
+            const watcher = new MutationObserver(syncAddress);
+            Object.values(PAGES).forEach(([id]) => watcher.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class', 'data-id'] }));
+            window.addEventListener('popstate', showFromAddress);
+            showFromAddress();
+        }
+        window.addEventListener('load', initRouting);
+
         function viacoInit() {
             if (__viacoInitDone) return;
             __viacoInitDone = true;
@@ -4776,8 +5129,10 @@
             initHostImageDrag();
             updateHostCostCurrencyUI();
             updateHeaderAuthIcon();
+            applyLanguage();
             updateLivePulseCounters();
             updateSidebarBadges();
+            updateRequestsBadge();
             const continentSel = document.getElementById('continentSelect');
             if (continentSel) continentSel.value = selectedContinent;
             updateWhenButtonUI();
