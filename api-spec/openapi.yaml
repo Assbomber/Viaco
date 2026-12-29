@@ -31,6 +31,8 @@ tags:
     description: Presigned uploads of user files (trip cover images) to object storage.
   - name: Map
     description: Aggregated data for the live route map.
+  - name: Profiles
+    description: Traveler profiles, achievements and wishlists.
 
 paths:
   /healthz:
@@ -348,6 +350,169 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/users/{id}:
+    get:
+      tags: [Profiles]
+      summary: A traveler's public profile
+      description: |
+        No email, and no hidden, cancelled or in-progress trips. Stats, rank,
+        badges and passport count only ended, not hidden, hosted trips.
+      operationId: getPublicProfile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/me/profile:
+    get:
+      tags: [Profiles]
+      summary: My profile
+      operationId: getMyProfile
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The full profile, with email and every trip.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    put:
+      tags: [Profiles]
+      summary: Replace my profile details
+      operationId: updateMyProfile
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileDetails" }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/me/wishlist:
+    put:
+      tags: [Profiles]
+      summary: Replace my dream destinations
+      operationId: updateWishlist
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [city_ids]
+              additionalProperties: false
+              properties:
+                city_ids: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/CityId" } }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/me/trips/{id}/visibility:
+    put:
+      tags: [Profiles]
+      summary: Hide or show my trip on my public profile
+      description: Does not change the trip itself; it stays in search and on the map.
+      operationId: setTripVisibility
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden]
+              additionalProperties: false
+              properties:
+                hidden: { type: boolean }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/me/postcards:
+    post:
+      tags: [Profiles]
+      summary: Add a postcard to a stamped city
+      description: |
+        Upload the image first (`POST /v1/uploads`, purpose `postcard`, at most 1 MiB).
+        The city must be in your passport. At most 3 per city and 100 in total.
+      operationId: addPostcard
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [city_id, image_key]
+              additionalProperties: false
+              properties:
+                city_id: { $ref: "#/components/schemas/CityId" }
+                image_key: { type: string }
+                caption: { type: string, maxLength: 140 }
+      responses:
+        "204": { description: Added. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { description: Postcard limit reached. }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { description: Object storage is not configured. }
+
+  /v1/me/postcards/{id}:
+    delete:
+      tags: [Profiles]
+      summary: Delete my postcard and its image
+      operationId: deletePostcard
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { description: Object storage is not configured. }
+
+  /v1/postcards/{id}/report:
+    post:
+      tags: [Profiles]
+      summary: Report someone's postcard
+      description: Reports from 3 different users hide it from everyone but its owner.
+      operationId: reportPostcard
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Recorded. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/map/routes:
     get:
       tags: [Map]
@@ -449,6 +614,103 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    ProfileDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        bio: { type: string, maxLength: 300 }
+        home_city_id: { type: [string, "null"] }
+        languages: { type: array, maxItems: 10, items: { type: string, maxLength: 30 } }
+        travel_styles:
+          type: array
+          items: { type: string, enum: [road_trip, trek, beach, backpacking, city, nature, food, culture, workation, pilgrimage] }
+        pace: { type: string, enum: ["", relaxed, balanced, packed] }
+    Profile:
+      type: object
+      required: [id, name, avatar_url, email_verified, member_since, bio, home_city, languages, travel_styles, pace, trips, wishlist, stats, rank, badges, passport]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        avatar_url: { type: string }
+        email: { type: string, description: Own profile only. }
+        email_verified: { type: boolean }
+        member_since: { type: string, format: date-time }
+        bio: { type: string }
+        home_city: { oneOf: [{ $ref: "#/components/schemas/City" }, { type: "null" }] }
+        languages: { type: array, items: { type: string } }
+        travel_styles: { type: array, items: { type: string } }
+        pace: { type: string }
+        trips:
+          type: array
+          description: Hosted trips, latest departure first.
+          items:
+            type: object
+            required: [id, state, departure_date, end_date, cities, hidden]
+            properties:
+              id: { type: string, format: uuid }
+              state: { type: string, enum: [upcoming, ongoing, completed, cancelled] }
+              departure_date: { type: string, format: date }
+              end_date: { type: string, format: date }
+              cities: { type: array, items: { $ref: "#/components/schemas/City" } }
+              hidden: { type: boolean }
+        postcards_enabled: { type: boolean, description: False when object storage is not configured. }
+        postcards:
+          type: array
+          description: Newest first. Public profiles list only unreported photos of publicly stamped cities.
+          items:
+            type: object
+            required: [id, city_id, url, caption, created_at, under_review]
+            properties:
+              id: { type: string, format: uuid }
+              city_id: { $ref: "#/components/schemas/CityId" }
+              url: { type: string }
+              caption: { type: string }
+              created_at: { type: string, format: date-time }
+              under_review: { type: boolean }
+        wishlist:
+          type: array
+          items:
+            type: object
+            required: [city, upcoming_trips]
+            properties:
+              city: { $ref: "#/components/schemas/City" }
+              upcoming_trips: { type: integer, description: Other hosts' bookable trips arriving there. }
+        stats:
+          type: object
+          required: [trips, cities, regions, distance_km, days_on_road]
+          properties:
+            trips: { type: integer }
+            cities: { type: integer }
+            regions: { type: integer }
+            distance_km: { type: integer, description: Straight lines between stops. }
+            days_on_road: { type: integer }
+        rank:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string, enum: [Scout, Voyager, Pathfinder, Trailblazer] }
+            next_name: { type: string }
+            next_at: { type: integer }
+        badges:
+          type: array
+          items:
+            type: object
+            required: [id, name, description, progress, target]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              description: { type: string }
+              progress: { type: integer }
+              target: { type: integer }
+        passport:
+          type: array
+          items:
+            type: object
+            required: [city, first_visited, visits]
+            properties:
+              city: { $ref: "#/components/schemas/City" }
+              first_visited: { type: string, format: date }
+              visits: { type: integer }
     Error:
       type: object
       required: [error]
@@ -603,8 +865,8 @@ components:
       properties:
         purpose:
           type: string
-          enum: [trip_cover]
-          description: What the file is for; decides the key prefix and limits.
+          enum: [trip_cover, postcard]
+          description: What the file is for; decides the key prefix and limits (trip_cover 2 MiB, postcard 1 MiB).
         content_type:
           type: string
           enum: [image/jpeg, image/png, image/webp]

@@ -21,7 +21,10 @@ import (
 // Purpose says what an upload is for; it decides the key prefix and limits.
 type Purpose string
 
-const PurposeTripCover Purpose = "trip_cover"
+const (
+	PurposeTripCover Purpose = "trip_cover"
+	PurposePostcard  Purpose = "postcard"
+)
 
 type rule struct {
 	prefix   string            // first key segment; objects under it are publicly readable
@@ -33,6 +36,11 @@ var rules = map[Purpose]rule{
 	PurposeTripCover: {
 		prefix:   "trip-covers",
 		maxBytes: 2 << 20, // 2 MiB; the web app compresses photos to fit
+		types:    map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
+	},
+	PurposePostcard: {
+		prefix:   "postcards",
+		maxBytes: 1 << 20, // 1 MiB; the web app resizes and compresses before uploading
 		types:    map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"},
 	},
 }
@@ -51,6 +59,7 @@ type Storage interface {
 	PresignPut(ctx context.Context, key, contentType string, size int64) (storage.PresignedUpload, error)
 	Stat(ctx context.Context, key string) (storage.Object, error)
 	PublicURL(key string) string
+	Delete(ctx context.Context, key string) error
 }
 
 // Request is the body of POST /v1/uploads.
@@ -159,6 +168,11 @@ func (s *Service) Verify(ctx context.Context, userID string, purpose Purpose, ke
 // VerifyTripCover checks a trip cover image key (see Verify).
 func (s *Service) VerifyTripCover(ctx context.Context, userID, key string) error {
 	return s.Verify(ctx, userID, PurposeTripCover, key)
+}
+
+// Delete removes an uploaded object; deleting a missing one succeeds.
+func (s *Service) Delete(ctx context.Context, key string) error {
+	return s.storage.Delete(ctx, key)
 }
 
 // URL is the public URL of an uploaded object.

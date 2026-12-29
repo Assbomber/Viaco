@@ -25,7 +25,8 @@ checked in December 2026; recheck the provider's own docs before going live.
 - **Keys, not URLs, are stored.** A trip row holds `cover_image_key` (`trip-covers/<user id>/<uuid>.webp`). Responses build `cover_image_url` from `STORAGE_PUBLIC_BASE_URL`, so moving to another host or adding a CDN needs no data migration.
 - **Ownership:** the key contains the uploader's user id; `POST /v1/trips` rejects a key that isn't the caller's, isn't uploaded, or is the wrong type or too large.
 - **Privacy:** the web app resizes photos (max 1600 px) and re-encodes them to WebP (JPEG where the browser can't encode WebP). Re-encoding drops EXIF metadata, including GPS location.
-- **Limits:** JPEG, PNG or WebP, at most 2 MiB (the web app compresses photos to fit) (`upload.rules` in Go). Presigned URLs live 10 minutes (`storage.presign_ttl`).
+- **Limits:** JPEG, PNG or WebP. Trip covers at most 2 MiB, postcards at most 1 MiB; the web app compresses photos to fit (`upload.rules` in Go). Presigned URLs live 10 minutes (`storage.presign_ttl`).
+- **Postcards** (`postcards/<user id>/<uuid>.webp`, `user_postcards` table): the web app resizes to 1600 px on the longest side and saves WebP at quality 0.82 (JPEG where WebP isn't supported), lowering quality and then size only if still over 1 MiB. At most 3 per city and 100 per user. Deleting a postcard deletes its object. Three users' reports hide it from profiles, though its direct URL works until the owner deletes it.
 
 ## Code map
 
@@ -33,7 +34,7 @@ checked in December 2026; recheck the provider's own docs before going live.
 |---|---|
 | `apps/api/internal/platform/storage/storage.go` | The only code that talks to storage: presign PUT, Stat (HEAD), public URL, and dev-only bucket setup. Uses the official **AWS SDK for Go v2** (`service/s3`), the reference S3 client that S3-compatible providers test against. Path-style URLs for every endpoint except `*.amazonaws.com`, and the SDK's default request checksums are turned off (`WhenRequired`) because several S3-compatible providers reject them. |
 | (tracing) | Every storage call is a span (`storage HEAD`, `storage PUT`, …) via an `otelhttp` transport on the S3 client, so it shows inside the API request's trace in Grafana Tempo. |
-| `apps/api/internal/upload/` | Upload rules per purpose (prefix, types, size), `POST /v1/uploads`, key verification. Depends on a 3-method `Storage` interface, not on a provider. |
+| `apps/api/internal/upload/` | Upload rules per purpose (prefix, types, size), `POST /v1/uploads`, key verification. Depends on a 4-method `Storage` interface, not on a provider. |
 | `apps/api/internal/trip/handler.go` | Verifies `cover_image_key` on create; fills `cover_image_url` in responses. |
 | `apps/api/db/migrations/000002_create_trips.up.sql` | `trips.cover_image_key` with a format CHECK. |
 | `apps/api/config/{dev,prod}.yaml` + `internal/platform/config` | `storage:` settings and `STORAGE_*` env overrides. |
@@ -51,13 +52,13 @@ checked in December 2026; recheck the provider's own docs before going live.
 | `STORAGE_USE_SSL` | `false` (prod: `true`) | HTTPS to the endpoint. |
 | `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` | `.env` | Credentials. Uploads are disabled (503) when unset. Locally they also create the RustFS user. |
 | `STORAGE_PUBLIC_BASE_URL` | `http://localhost:9000/viaco-media` | Where public objects are served: the bucket's public URL or, in production, a CDN/custom domain. |
-| `storage.ensure_bucket` (yaml) | `true` in dev, must be `false` in prod | Dev only: create the bucket, public-read on `trip-covers/*`, CORS for `web.url` at startup. |
+| `storage.ensure_bucket` (yaml) | `true` in dev, must be `false` in prod | Dev only: create the bucket, public-read on `trip-covers/*` and `postcards/*`, CORS for `web.url` at startup. |
 
 What every production bucket needs, whichever provider (set up once with the infra):
 
 1. **CORS** allowing `PUT` (and `GET`/`HEAD`) from the web app's origin, header `Content-Type`, expose `ETag`. Without it browser uploads fail even though the URL is valid.
-2. **Public read on `trip-covers/*`** only (or a CDN in front of a private bucket).
-3. **A key with least privilege:** object read/write on this bucket only, no bucket admin.
+2. **Public read on `trip-covers/*` and `postcards/*`** only (or a CDN in front of a private bucket).
+3. **A key with least privilege:** object read, write and delete on this bucket only, no bucket admin.
 4. **Lifecycle rule (recommended):** see Known gaps.
 
 ## Local development
@@ -134,10 +135,10 @@ but were not tested here.
 Azure Blob is **not** S3-compatible. It uses SAS (shared access signature)
 URLs instead of S3 presigned URLs. To support it:
 
-1. Add an Azure implementation of the `upload.Storage` interface (three
+1. Add an Azure implementation of the `upload.Storage` interface (four
    methods: `PresignPut` → SAS URL with write permission and short expiry,
    returning header `x-ms-blob-type: BlockBlob`; `Stat` → blob properties;
-   `PublicURL`) using the Azure SDK for Go.
+   `PublicURL`; `Delete`) using the Azure SDK for Go.
 2. Choose it in `cmd/api/server.go` `initUploads` from a setting such as
    `storage.provider: azure`.
 3. Configure CORS on the storage account and public read (or Azure CDN).
@@ -147,7 +148,7 @@ client already sends whatever headers the API returns.
 
 ## Switching provider: checklist
 
-1. Create the bucket; set CORS, public read on `trip-covers/*` (or CDN), and a least-privilege key.
+1. Create the bucket; set CORS, public read on `trip-covers/*` and `postcards/*` (or CDN), and a least-privilege key (object read, write and delete).
 2. Set `STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_USE_SSL=true`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL`.
 3. Keep `storage.ensure_bucket: false` outside dev (config validation enforces it in prod).
 4. Moving existing images? Copy the objects with the same keys (e.g. `rclone copy`); rows need no change because they store keys.

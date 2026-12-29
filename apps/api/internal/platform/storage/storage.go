@@ -124,6 +124,17 @@ func (c *Client) Stat(ctx context.Context, key string) (Object, error) {
 	return Object{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
 }
 
+// Delete removes the object. S3 reports success for a key that doesn't exist.
+func (c *Client) Delete(ctx context.Context, key string) error {
+	if _, err := c.s3.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	}); err != nil {
+		return fmt.Errorf("delete %s: %w", key, err)
+	}
+	return nil
+}
+
 // PublicURL is where a public object is served from (the bucket or a CDN in front of it).
 func (c *Client) PublicURL(key string) string {
 	return c.publicBase + "/" + key

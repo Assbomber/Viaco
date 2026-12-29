@@ -1,0 +1,196 @@
+/*
+ * The profile as a travel document: pass, passport, patches and tags.
+ * A plain stylesheet with prefixed classes: next.config.ts runs every *.css
+ * through Tailwind as global CSS, so CSS modules export no class names.
+ */
+
+.pf-pass {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    repeating-radial-gradient(circle at 110% -20%, transparent 0 13px, color-mix(in srgb, var(--brand) 9%, transparent) 13px 14px),
+    var(--surface);
+  overflow: hidden;
+}
+
+.pf-stub {
+  position: relative;
+  border-top: 2px dashed var(--line);
+}
+
+/* The half-moons where the stub tears off. */
+.pf-stub::before,
+.pf-stub::after {
+  content: "";
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  top: -15px;
+  left: -15px;
+}
+
+.pf-stub::after {
+  left: auto;
+  right: -15px;
+}
+
+@media (min-width: 768px) {
+  .pf-stub {
+    border-top: 0;
+    border-left: 2px dashed var(--line);
+  }
+  .pf-stub::after {
+    right: auto;
+    left: -15px;
+    top: auto;
+    bottom: -15px;
+  }
+}
+
+/* The passport booklet: green cover, cream pages with security print, a centre fold. */
+.pf-booklet {
+  padding: 10px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #14493b, #0b2e25);
+  box-shadow: 0 30px 50px -28px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(214, 180, 110, 0.45);
+}
+
+.pf-paper {
+  padding: 20px 18px 28px;
+  border-radius: 10px 10px 0 0;
+  background:
+    repeating-radial-gradient(circle at 20% 110%, transparent 0 11px, rgba(150, 118, 60, 0.11) 11px 12px),
+    repeating-radial-gradient(circle at 105% -10%, transparent 0 15px, rgba(46, 110, 96, 0.1) 15px 16px),
+    #f2ead6;
+  box-shadow: inset 0 -26px 26px -24px rgba(80, 55, 20, 0.45);
+}
+
+.pf-paper + .pf-paper {
+  border-radius: 0 0 10px 10px;
+  box-shadow: inset 0 26px 26px -24px rgba(80, 55, 20, 0.45);
+}
+
+@media (min-width: 768px) {
+  .pf-paper {
+    border-radius: 10px 0 0 10px;
+    box-shadow: inset -34px 0 30px -28px rgba(80, 55, 20, 0.5);
+  }
+  .pf-paper + .pf-paper {
+    border-radius: 0 10px 10px 0;
+    box-shadow: inset 34px 0 30px -28px rgba(80, 55, 20, 0.5);
+  }
+}
+
+/* The backpack flap the patches are sewn to. */
+.pf-canvas {
+  border-radius: 26px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px),
+    #2b3a33;
+  outline: 2px dashed rgba(233, 224, 190, 0.35);
+  outline-offset: -11px;
+}
+
+.pf-patch {
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45));
+  transition: transform 0.2s ease;
+}
+
+.pf-patch:hover {
+  transform: scale(1.07) rotate(3deg);
+}
+
+/* A luggage tag; the punched hole marks the pointed end. */
+.pf-tag {
+  position: relative;
+  display: block;
+  padding: 12px 16px 12px 44px;
+  background: color-mix(in srgb, var(--warning) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 50%);
+  transform-origin: left center;
+  transition: transform 0.2s ease;
+}
+
+.pf-tag::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--canvas);
+  border: 2px solid color-mix(in srgb, var(--warning) 60%, transparent);
+}
+
+.pf-tag:hover {
+  transform: rotate(-1.5deg) translateX(3px);
+}
+
+.pf-sweep {
+  transform-origin: 100px 100px;
+  animation: pf-sweep 7s linear infinite;
+}
+
+@keyframes pf-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The page backdrop: only transform and opacity move in CSS. */
+.pf-contours {
+  position: absolute;
+  color: color-mix(in srgb, var(--accent) 13%, transparent);
+  animation: pf-drift 90s linear infinite;
+  will-change: transform;
+}
+
+.pf-contours-reverse {
+  animation-direction: reverse;
+  animation-duration: 130s;
+}
+
+@keyframes pf-drift {
+  50% {
+    transform: rotate(180deg) scale(1.12);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pf-light {
+  animation: pf-blink 8s ease-in-out infinite;
+}
+
+@keyframes pf-blink {
+  0%,
+  100% {
+    opacity: 0.08;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-tag,
+  .pf-patch {
+    transition: none;
+  }
+  .pf-sweep,
+  .pf-traveler {
+    display: none;
+  }
+  .pf-contours,
+  .pf-light {
+    animation: none;
+  }
+}
