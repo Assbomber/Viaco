@@ -76,16 +76,21 @@ export async function createTrip(body: CreateTripRequest): Promise<Trip> {
   return trip;
 }
 
+/** Uploads a trip cover image; returns the key to send as cover_image_key. */
+export function uploadTripCover(file: Blob, signal?: AbortSignal): Promise<string> {
+  return uploadImage(file, "trip_cover", signal);
+}
+
 /**
- * Uploads a trip cover image: asks the API for a presigned URL, then PUTs the
- * file straight to object storage. Returns the key to send as cover_image_key.
+ * Asks the API for a presigned URL, then PUTs the file straight to object
+ * storage. Returns the object's key.
  */
-export async function uploadTripCover(file: Blob, signal?: AbortSignal): Promise<string> {
+export async function uploadImage(file: Blob, purpose: "trip_cover" | "postcard", signal?: AbortSignal): Promise<string> {
   const upload = await apiFetch<PresignedUpload>("/v1/uploads", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ purpose: "trip_cover", content_type: file.type, content_length: file.size }),
+    body: JSON.stringify({ purpose, content_type: file.type, content_length: file.size }),
     signal,
   });
 

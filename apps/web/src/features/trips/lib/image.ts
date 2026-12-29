@@ -146,6 +146,50 @@ export async function renderCover(source: CoverSource, adjust: CoverAdjust): Pro
   }
 }
 
+/** Largest stored postcard; the API enforces the same (upload.rules, 1 MiB). */
+export const MAX_POSTCARD_BYTES = 1024 * 1024;
+/** Longest side of a stored postcard: sharp on a large screen, small on disk. */
+const MAX_POSTCARD_EDGE = 1600;
+/** Below about 0.7 photos visibly break up, so size drops before quality does further. */
+const POSTCARD_QUALITIES = [0.82, 0.76, 0.7];
+const MIN_POSTCARD_EDGE = 640;
+
+/**
+ * Resizes a photo (never enlarging it) and compresses it to at most
+ * MAX_POSTCARD_BYTES. Re-encoding drops all metadata, including EXIF GPS.
+ */
+export async function renderPostcard(file: File): Promise<Blob> {
+  const { bitmap, url } = await loadCoverSource(file);
+  URL.revokeObjectURL(url);
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new ImageError("Couldn't process that photo in this browser.");
+
+    const longest = Math.max(bitmap.width, bitmap.height);
+    for (let edge = Math.min(MAX_POSTCARD_EDGE, longest); ; edge = Math.round(edge * SHRINK)) {
+      canvas.width = Math.max(1, Math.round((bitmap.width / longest) * edge));
+      canvas.height = Math.max(1, Math.round((bitmap.height / longest) * edge));
+      ctx.imageSmoothingQuality = "high";
+      // JPEG has no transparency; without this a clear PNG would turn black.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of POSTCARD_QUALITIES) {
+        const blob = await encode(canvas, quality);
+        if (!blob) throw new ImageError("Couldn't process that photo in this browser.");
+        if (blob.size <= MAX_POSTCARD_BYTES) return blob;
+      }
+      if (edge * SHRINK < MIN_POSTCARD_EDGE) {
+        throw new ImageError(`Couldn't get that photo under ${formatBytes(MAX_POSTCARD_BYTES)}. Try another one.`);
+      }
+    }
+  } finally {
+    bitmap.close();
+  }
+}
+
 /**
  * Fit mode's backdrop: the photo covering the frame, blurred and darkened.
  * Blurred by drawing it tiny and scaling it back up, which every browser

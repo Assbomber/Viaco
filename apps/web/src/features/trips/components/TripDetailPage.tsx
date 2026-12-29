@@ -223,6 +223,12 @@ function TripDetails({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; o
               <p className="truncate font-display text-base font-bold text-fg">{isHost ? `${trip.host.name} (you)` : trip.host.name}</p>
               <p className="text-xs text-fg-muted">Signed in with Google</p>
             </div>
+            <Link
+              href={isHost ? "/profile" : `/users/${trip.host.id}`}
+              className="btn btn-secondary ml-auto shrink-0 px-3 py-2 text-xs font-semibold"
+            >
+              View profile
+            </Link>
           </section>
         </div>
 

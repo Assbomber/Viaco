@@ -250,11 +250,14 @@ func (s *PostgresStore) SyncCities(ctx context.Context, catalog []CatalogCity) (
 		return res, fmt.Errorf("upsert cities: %w", err)
 	}
 	// Every trip's origin and destination are among its stops, so trip_stops
-	// covers all references to a city.
+	// covers all trip references; profiles and wishlists keep their cities too.
 	tag, err := tx.Exec(ctx, `
 		DELETE FROM cities c
 		WHERE NOT EXISTS (SELECT 1 FROM city_sync s WHERE s.geonames_id = c.geonames_id)
-		  AND NOT EXISTS (SELECT 1 FROM trip_stops t WHERE t.city_id = c.id)`)
+		  AND NOT EXISTS (SELECT 1 FROM trip_stops t WHERE t.city_id = c.id)
+		  AND NOT EXISTS (SELECT 1 FROM user_profiles p WHERE p.home_city_id = c.id)
+		  AND NOT EXISTS (SELECT 1 FROM user_wishlist_cities w WHERE w.city_id = c.id)
+		  AND NOT EXISTS (SELECT 1 FROM user_postcards pc WHERE pc.city_id = c.id)`)
 	if err != nil {
 		return res, fmt.Errorf("remove cities: %w", err)
 	}

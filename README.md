@@ -222,6 +222,12 @@ The full contract (request/response schemas, errors, auth) is [`api-spec/openapi
 | `POST /v1/uploads` | Session | Presigned URL to upload a file (trip cover photo) straight to object storage |
 | `DELETE /v1/trips/:id` | Session (host) | Cancel a published trip |
 | `GET /v1/me/trips` | Session | The signed-in user's hosted trips |
+| `GET /v1/users/:id` | — | A traveler's public profile: trail, city passport, rank, badges, wishlist |
+| `GET /v1/me/profile` · `PUT /v1/me/profile` | Session | Read or edit your own profile |
+| `PUT /v1/me/wishlist` | Session | Replace "where I want to go next" |
+| `PUT /v1/me/trips/:id/visibility` | Session (host) | Hide or show a trip on your public profile |
+| `POST /v1/me/postcards` · `DELETE /v1/me/postcards/:id` | Session | Photos from stamped cities (at most 1 MiB each, 3 per city) |
+| `POST /v1/postcards/:id/report` | Session | Report a photo; 3 reports hide it |
 | `GET /v1/map/routes?days=90` | — | Live map: trips departing in the next `days` (1–365), aggregated into city-to-city legs (one per hop between consecutive stops) |
 
 A trip has 1 to 10 `destinations` in travel order, each with a tentative `arrival_date` and `departure_date`; the last is the final destination.
@@ -252,7 +258,7 @@ Cover photos: `POST /v1/uploads` with `{"purpose": "trip_cover", "content_type":
 `PUT` the file to the returned `upload_url` with its `headers`, then send the returned `key` as `cover_image_key`.
 The database stores the key; responses return `cover_image_url` built from `STORAGE_PUBLIC_BASE_URL`.
 
-Schema: `apps/api/db/migrations/`: `000001` auth, `000002` trips (`cities`, `trips`, `trip_stops` for the route in travel order, `trip_itinerary_items`; cover images are stored as upload keys).
+Schema: `apps/api/db/migrations/`: `000001` auth, `000002` trips (`cities`, `trips`, `trip_stops` for the route in travel order, `trip_itinerary_items`; cover images are stored as upload keys), `000003` profiles (`user_profiles`, `user_wishlist_cities`, `user_hidden_trips`), `000004` postcards (`user_postcards`, `postcard_reports`). Ranks, badges and the city passport are not stored: they are computed from ended hosted trips when a profile is read.
 City rows are reference data from [GeoNames](https://www.geonames.org/) (CC BY 4.0), not migrations: `make sync-cities` loads them. See [docs/architecture/cities.md](docs/architecture/cities.md).
 
 Example: `API_PORT=9000 make dev-api`

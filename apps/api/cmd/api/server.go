@@ -14,6 +14,7 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/telemetry"
 	"github.com/Assbomber/Viaco/apps/api/internal/trip"
 	"github.com/Assbomber/Viaco/apps/api/internal/upload"
+	"github.com/Assbomber/Viaco/apps/api/internal/user"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -31,7 +32,7 @@ func newServer(cfg config.Config, pool *pgxpool.Pool) *echo.Echo {
 			AllowOrigins:     []string{cfg.Web.URL},
 			AllowCredentials: true,
 			AllowHeaders:     []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept},
-			AllowMethods:     []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodDelete, http.MethodOptions},
+			AllowMethods:     []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions},
 		}))
 	}
 
@@ -78,8 +79,16 @@ func initHandlers(cfg config.Config, e *echo.Echo, pool *pgxpool.Pool) {
 	if uploads != nil {
 		covers = uploads
 	}
-	tripHandler := trip.NewHandler(trip.NewPostgresStore(pool), covers)
+	tripStore := trip.NewPostgresStore(pool)
+	tripHandler := trip.NewHandler(tripStore, covers)
 	tripHandler.RegisterRoutes(v1, authHandler.RequireAuth)
+
+	// Traveler profiles: details, wishlist, postcards and achievements from hosted trips.
+	var photos user.Photos
+	if uploads != nil {
+		photos = uploads
+	}
+	user.NewHandler(user.NewPostgresStore(pool), tripStore, photos).RegisterRoutes(v1, authHandler.RequireAuth)
 
 	// Live map: published trips aggregated into corridors.
 	mapHandler := mapfeed.NewHandler(mapfeed.NewPostgresStore(pool))

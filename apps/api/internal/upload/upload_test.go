@@ -37,6 +37,11 @@ func (f *fakeStorage) Stat(_ context.Context, key string) (storage.Object, error
 
 func (f *fakeStorage) PublicURL(key string) string { return "https://cdn.test/" + key }
 
+func (f *fakeStorage) Delete(_ context.Context, key string) error {
+	delete(f.objects, key)
+	return nil
+}
+
 func TestRequestValidate(t *testing.T) {
 	valid := Request{Purpose: PurposeTripCover, ContentType: "image/webp", ContentLength: 1024}
 	if errs := valid.Validate(); errs != nil {
@@ -46,6 +51,11 @@ func TestRequestValidate(t *testing.T) {
 		"purpose":        {Purpose: "avatar", ContentType: "image/webp", ContentLength: 1},
 		"content_type":   {Purpose: PurposeTripCover, ContentType: "text/html", ContentLength: 1},
 		"content_length": {Purpose: PurposeTripCover, ContentType: "image/png", ContentLength: 2<<20 + 1},
+	}
+	// Postcards have a tighter limit than covers.
+	big := Request{Purpose: PurposePostcard, ContentType: "image/webp", ContentLength: 1<<20 + 1}
+	if errs := big.Validate(); errs["content_length"] == "" {
+		t.Errorf("expected a postcard over 1 MiB to be rejected, got %v", errs)
 	}
 	for field, req := range cases {
 		if errs := req.Validate(); errs[field] == "" {
