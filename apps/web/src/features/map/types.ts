@@ -1,3 +1,5 @@
+import type { CurrencyCode } from "@/features/trips/types";
+
 export type LngLat = [number, number];
 export type RGB = [number, number, number];
 
@@ -78,7 +80,39 @@ export interface MapPalette {
   hexLight: string;
 }
 
+/** A stop on a multi-stop trip's route. */
+export interface RouteStop {
+  cityId: string;
+  name: string;
+  coords: LngLat;
+}
+
+/**
+ * A published trip with at least one stop between its start and end that
+ * stops at the picked city (GET /v1/map/multi-stop-trips): drawn whole, in the
+ * highlight colour, while a city is picked.
+ */
+export interface MultiStopTrip {
+  tripId: string;
+  departureDate: string;
+  originName: string;
+  destinationName: string;
+  hostName: string;
+  seatsAvailable: number;
+  currency: CurrencyCode;
+  costPerSeatMinor: number;
+  stops: RouteStop[];
+  /** The whole route as one polyline (curved legs joined). */
+  path: LngLat[];
+}
+
 export type HoverInfo =
+  | {
+      kind: "trip";
+      x: number;
+      y: number;
+      trip: MultiStopTrip;
+    }
   | {
       kind: "route";
       x: number;
@@ -96,6 +130,8 @@ export type HoverInfo =
 export interface CameraTarget {
   center: LngLat;
   zoom: number;
+  /** When set, frame this box (south-west, north-east) instead of center/zoom. */
+  bounds?: [LngLat, LngLat];
   duration?: number;
   requestId: number;
 }

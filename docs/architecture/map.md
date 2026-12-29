@@ -50,6 +50,7 @@ All map code lives in `apps/web/src/features/map/`.
 | `api/fetchMapRoutes.ts` | Calls `GET /v1/map/routes` and converts it to the map's view model. |
 | `hooks/useLiveRoutes.ts` | Loads routes on mount, refreshes every 60 s while visible, and right after a trip is published from this tab (`viaco:trip-published` event). |
 | `store/useMapStore.ts` | Map state: routes, filters, basemap view (`clean` / `labels`), date window (30/60/90 days, default 90). |
+| `components/RouteTripOpener.tsx` | Opens a trip page from a map click: line *k* of a corridor (via `GET /v1/map/legs`), or a multi-stop highlight (its trip id is known). |
 | `lib/mapUrl.ts`, `hooks/useMapUrlSync.ts` | The `/map` URL: city, region, date window and tier are read from it on load and written back on every change (see [url-state.md](url-state.md)). |
 
 The API side is `apps/api/internal/mapfeed`: corridors are trip legs (consecutive stops), capped to the 500 busiest. It never adds up trips per request:
@@ -59,6 +60,13 @@ The API side is `apps/api/internal/mapfeed`: corridors are trip legs (consecutiv
 - If the snapshot is missing, older than 5 minutes, or for another `days` value, the endpoint sums the per-day totals instead.
 
 A city's traveler count includes trips that start, stop or end there, each trip counted once.
+
+### Picking a city on `/map`
+
+- Only the corridors that start or end at the city are drawn, and the city gets a pulsing ring (`viaco-focus-city`).
+- `GET /v1/map/multi-stop-trips?city=&days=` lists the published multi-stop trips (3+ stops) that stop at the city in the window, each with all its stops in order (at most 100, never cached). The web draws each one whole, as one solid line in the theme's highlight colour (`multiStop` in `mapThemes.ts`: yellow in dark, deep amber in light), above the other strands (`viaco-multi-stop-trips`). Hovering shows the stops, date and price; clicking opens the trip page.
+- The camera frames the city, its routes and every stop of those trips. The top-bar chip shows "N multi-stop trips" with a colour key.
+- The multi-stop list reloads with the routes (date window change, 60 s refresh, publish).
 
 ## Current basemap: OpenFreeMap "Dark"
 

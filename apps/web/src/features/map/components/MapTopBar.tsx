@@ -7,6 +7,7 @@ import { HostRouteButton } from "@/features/trips/components/HostRouteButton";
 import { SearchCityInput } from "@/features/trips/components/SearchCityInput";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useMapTheme } from "../hooks/useMapTheme";
 import { useMapStore } from "../store/useMapStore";
 import type { MapView } from "../types";
 
@@ -28,6 +29,8 @@ export function MapTopBar() {
   const focusedRoutes = useMapStore((s) => s.routes.length);
   const feedStatus = useMapStore((s) => s.feedStatus);
   const windowDays = useMapStore((s) => s.dateWindowDays);
+  const multiStopCount = useMapStore((s) => s.multiStopTrips.length);
+  const { hexMultiStop } = useMapTheme();
 
   // The box shows the focused city, also when it was set from the URL or a hub click.
   const focusId = focusCity?.id ?? null;
@@ -113,6 +116,13 @@ export function MapTopBar() {
               </>
             )}
           </span>
+          {multiStopCount > 0 ? (
+            // Key for the highlight colour on the map.
+            <span className="flex items-center gap-1.5 border-l border-line pl-2 text-fg-secondary">
+              <span className="h-0.5 w-4 rounded-full" style={{ background: hexMultiStop }} aria-hidden />
+              {multiStopCount} multi-stop {multiStopCount === 1 ? "trip" : "trips"}
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={clearFocus}

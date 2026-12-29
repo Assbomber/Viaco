@@ -16,6 +16,8 @@ const PERKS = [
 export function HostRoutePage() {
   const session = useSession();
   const [loginOpen, setLoginOpen] = useState(false);
+  // A new key after each publish gives the next visit a blank form.
+  const [formKey, setFormKey] = useState(0);
   const signedIn = session.status === "authenticated";
 
   return (
@@ -70,7 +72,11 @@ export function HostRoutePage() {
             <div className="hidden h-96 animate-pulse rounded-2xl bg-tint/[0.05] lg:block" />
           </div>
         ) : signedIn ? (
-          <HostRouteForm onUnauthorized={() => setLoginOpen(true)} />
+          <HostRouteForm
+            key={formKey}
+            onUnauthorized={() => setLoginOpen(true)}
+            onPublished={() => setFormKey((k) => k + 1)}
+          />
         ) : (
           <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-line bg-raised md:grid-cols-2">
             <div className="flex flex-col justify-center p-6 sm:p-10">

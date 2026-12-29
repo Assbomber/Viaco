@@ -4,6 +4,7 @@ import { GlassPanel } from "@/components/ui/GlassPanel";
 import { useMapTheme } from "../hooks/useMapTheme";
 import { tierHex } from "../lib/palettes";
 import { formatShortDate } from "@/lib/format";
+import { formatMinorUnits } from "@/features/trips/lib/money";
 import type { HoverInfo } from "../types";
 
 const TOOLTIP_W = 272;
@@ -17,11 +18,11 @@ interface MapTooltipProps {
 }
 
 /**
- * Hover card for a route or city. Absolutely positioned inside the map's
+ * Hover card for a route, a multi-stop trip or a city. Absolutely positioned inside the map's
  * container (deck.gl hover coordinates are container-relative).
  */
 export function MapTooltip({ hoverInfo, width, height }: MapTooltipProps) {
-  const { routes: palette } = useMapTheme();
+  const { routes: palette, hexMultiStop } = useMapTheme();
   if (!hoverInfo) return null;
 
   // Flip to the other side of the cursor near the right/bottom edges.
@@ -35,7 +36,29 @@ export function MapTooltip({ hoverInfo, width, height }: MapTooltipProps) {
       role="tooltip"
     >
       <GlassPanel className="rounded-xl border-emerald-400/30 px-3.5 py-2.5">
-        {hoverInfo.kind === "route" ? (
+        {hoverInfo.kind === "trip" ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-fg">
+                <span className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: hexMultiStop }} />
+                <span className="truncate">
+                  {hoverInfo.trip.originName} &rarr; {hoverInfo.trip.destinationName}
+                </span>
+              </span>
+              <span className="shrink-0 text-[11px] font-semibold" style={{ color: hexMultiStop }}>
+                {hoverInfo.trip.stops.length - 2} {hoverInfo.trip.stops.length === 3 ? "stop" : "stops"} on the way
+              </span>
+            </div>
+            <div className="mt-1 truncate text-[11px] text-fg-muted">{hoverInfo.trip.stops.map((s) => s.name).join(" → ")}</div>
+            <div className="mt-1.5 flex items-center justify-between gap-3 border-t border-line/80 pt-1.5 text-[11px] text-fg-muted">
+              <span>
+                <span className="font-mono-num text-fg">{formatShortDate(hoverInfo.trip.departureDate)}</span> ·{" "}
+                {formatMinorUnits(hoverInfo.trip.costPerSeatMinor, hoverInfo.trip.currency)}/seat
+              </span>
+              <span className="font-medium text-accent">Click to view trip</span>
+            </div>
+          </>
+        ) : hoverInfo.kind === "route" ? (
           <>
             <div className="flex items-center justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-fg">

@@ -17,6 +17,13 @@ type fakeStore struct {
 	legFrom  string
 	legTo    string
 	legTrips []LegTrip
+	city     string
+	multi    []MultiStopTrip
+}
+
+func (s *fakeStore) MultiStopTrips(_ context.Context, city string, from time.Time, days int) ([]MultiStopTrip, error) {
+	s.city, s.from, s.days = city, from, days
+	return s.multi, nil
 }
 
 func (s *fakeStore) LegTrips(_ context.Context, fromCity, toCity string, from time.Time, days int) ([]LegTrip, error) {
@@ -100,6 +107,39 @@ func TestLegsListsTripsOnTheLeg(t *testing.T) {
 func TestLegsValidatesQuery(t *testing.T) {
 	e := newTestServer(&fakeStore{})
 	for _, path := range []string{"/v1/map/legs?to=goa", "/v1/map/legs?from=mumbai", "/v1/map/legs?from=mumbai&to=goa&days=0"} {
+		if rec := get(e, path); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%s: expected 422, got %d", path, rec.Code)
+		}
+	}
+}
+
+func TestMultiStopTripsListsTripsWithTheirRoutes(t *testing.T) {
+	store := &fakeStore{multi: []MultiStopTrip{{
+		TripID: "t1", DepartureDate: "2027-01-12",
+		Stops: []RouteStop{{CityID: "bengaluru"}, {CityID: "kochi"}, {CityID: "goa"}},
+	}}}
+	rec := get(newTestServer(store), "/v1/map/multi-stop-trips?city=kochi&days=60")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	if store.city != "kochi" || store.days != 60 || !store.from.Equal(time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("unexpected query: %s from %v, %d days", store.city, store.from, store.days)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("expected no-cache, got %q", cc)
+	}
+	var body MultiStopTrips
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.WindowDays != 60 || len(body.Trips) != 1 || len(body.Trips[0].Stops) != 3 {
+		t.Fatalf("unexpected body: %+v", body)
+	}
+}
+
+func TestMultiStopTripsValidatesQuery(t *testing.T) {
+	e := newTestServer(&fakeStore{})
+	for _, path := range []string{"/v1/map/multi-stop-trips", "/v1/map/multi-stop-trips?city=kochi&days=0", "/v1/map/multi-stop-trips?city=kochi&days=999"} {
 		if rec := get(e, path); rec.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("%s: expected 422, got %d", path, rec.Code)
 		}

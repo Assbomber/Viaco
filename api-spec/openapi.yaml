@@ -391,6 +391,29 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/map/multi-stop-trips:
+    get:
+      tags: [Map]
+      summary: Multi-stop trips through a city
+      description: |
+        Published trips departing in `[today, today + days)` that stop at `city`
+        (as start, a stop on the way or end) and have at least one stop between
+        their start and end, each with its whole route. Soonest departure first,
+        at most 100. The map draws them as a dashed highlight while the city is
+        picked. Never cached.
+      operationId: getMapMultiStopTrips
+      parameters:
+        - { name: city, in: query, required: true, description: City id., schema: { type: string } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
+      responses:
+        "200":
+          description: Multi-stop trips through the city.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MapMultiStopTrips" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
 components:
   securitySchemes:
     session:
@@ -824,6 +847,42 @@ components:
         data:
           type: array
           items: { $ref: "#/components/schemas/MapLegTrip" }
+
+    MapRouteStop:
+      type: object
+      required: [city_id, name, latitude, longitude]
+      properties:
+        city_id: { type: string }
+        name: { type: string }
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+
+    MapMultiStopTrip:
+      type: object
+      required: [trip_id, departure_date, origin_name, destination_name, host_name, seats_available, currency, cost_per_seat_minor, stops]
+      properties:
+        trip_id: { type: string, format: uuid }
+        departure_date: { type: string, format: date }
+        origin_name: { type: string }
+        destination_name: { type: string }
+        host_name: { type: string }
+        seats_available: { type: integer }
+        currency: { $ref: "#/components/schemas/Currency" }
+        cost_per_seat_minor: { type: integer, format: int64 }
+        stops:
+          type: array
+          description: The whole route, in order (at least 3 stops).
+          minItems: 3
+          items: { $ref: "#/components/schemas/MapRouteStop" }
+
+    MapMultiStopTrips:
+      type: object
+      required: [window_days, data]
+      properties:
+        window_days: { type: integer }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/MapMultiStopTrip" }
 
     MapSnapshot:
       type: object

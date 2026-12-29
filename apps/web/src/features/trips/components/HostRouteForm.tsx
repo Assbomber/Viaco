@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { startTransition, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
+import { refreshHomeAfterPublish } from "@/features/home/api/refreshHome";
 import { ApiError } from "@/lib/api/client";
 import { createTrip, uploadTripCover } from "../api";
 import { DEFAULT_ADJUST, ImageError, loadCoverSource, renderCover, type CoverAdjust, type CoverSource } from "../lib/image";
@@ -94,13 +95,18 @@ const sameAdjust = (a: CoverAdjust, b: CoverAdjust) => a.fit === b.fit && a.zoom
 interface HostRouteFormProps {
   /** The session expired while the form was open. */
   onUnauthorized: () => void;
+  /**
+   * The trip is live and its page is opening. Called inside the navigation's
+   * transition, so the page can swap in a blank form without a flash.
+   */
+  onPublished: () => void;
 }
 
 /**
  * "Host a Live Route" form (the /host page): publishes a trip with
  * `POST /v1/trips`, then opens the new trip's page. Laid out as the prototype.
  */
-export function HostRouteForm({ onUnauthorized }: HostRouteFormProps) {
+export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProps) {
   const router = useRouter();
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
@@ -424,8 +430,16 @@ export function HostRouteForm({ onUnauthorized }: HostRouteFormProps) {
     setPhase("publishing");
     try {
       const trip = await createTrip(body);
+      // The homepage must show the new trip on the next visit, not cached data.
+      await refreshHomeAfterPublish().catch(() => undefined);
       // Stay busy while the trip page loads, so Publish can't be pressed twice.
-      router.push(`/trips/${trip.id}?published=1`);
+      // Next.js keeps visited pages alive in the background (React Activity), so
+      // the page swaps in a blank form in the same transition: coming back to
+      // /host starts a new route instead of showing this one still publishing.
+      startTransition(() => {
+        router.push(`/trips/${trip.id}?published=1`);
+        onPublished();
+      });
       return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

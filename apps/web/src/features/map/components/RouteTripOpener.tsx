@@ -10,11 +10,20 @@ import { useMapStore } from "../store/useMapStore";
  * line per trip, in the order GET /v1/map/legs lists them, so line k opens
  * trip k. If the list changed since the map loaded (a trip was cancelled, say),
  * the first trip on the route opens instead; when none is left, the map is
- * reloaded so the stale line goes away. Renders nothing.
+ * reloaded so the stale line goes away. A multi-stop highlight (one trip, its
+ * id known) opens directly. Renders nothing.
  */
 export function RouteTripOpener() {
   const router = useRouter();
   const routeClick = useMapStore((s) => s.routeClick);
+  const tripToOpen = useMapStore((s) => s.tripToOpen);
+
+  // A multi-stop highlight names its trip directly.
+  useEffect(() => {
+    if (!tripToOpen) return;
+    useMapStore.getState().clearTripToOpen();
+    router.push(`/trips/${tripToOpen.tripId}`);
+  }, [tripToOpen, router]);
 
   useEffect(() => {
     if (!routeClick) return;

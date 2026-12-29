@@ -48,6 +48,9 @@ export interface MapTheme {
   routes: MapPalette;
   /** Strand and dot colour under the pointer. */
   hover: RGB;
+  /** Highlight colour of multi-stop trips through the picked city. */
+  multiStop: RGB;
+  hexMultiStop: string;
   /** Fill of the city hub dots. */
   hubFill: RGB;
   /** Our route city names (hubLabels.ts). */
@@ -103,6 +106,8 @@ const DARK: MapTheme = {
     hexLight: "#2DD4BF",
   },
   hover: [255, 255, 255],
+  multiStop: [253, 224, 71], // yellow-300
+  hexMultiStop: "#FDE047",
   hubFill: [240, 249, 255],
   hubLabel: { text: "#ececef", halo: "rgba(14, 14, 15, 0.9)" },
 };
@@ -156,6 +161,8 @@ const LIGHT: MapTheme = {
     hexLight: "#0D9488",
   },
   hover: [15, 23, 42],
+  multiStop: [202, 138, 4], // yellow-600: yellow-300 vanishes on the light map
+  hexMultiStop: "#CA8A04",
   hubFill: [255, 255, 255],
   hubLabel: { text: "#1f2933", halo: "rgba(255, 255, 255, 0.92)" },
 };

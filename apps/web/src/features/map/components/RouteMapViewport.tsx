@@ -326,7 +326,16 @@ export function RouteMapViewport({
       // With reduced motion nothing animates, so redraw only when an input
       // changes: in interleaved mode every setProps repaints the whole map.
       if (reduceMotion) {
-        const inputs = [store.hoveredRouteId, store.hoveredStrandId, strandPathsRef.current, store.hubs, routesBeforeId, theme];
+        const inputs = [
+          store.hoveredRouteId,
+          store.hoveredStrandId,
+          strandPathsRef.current,
+          store.hubs,
+          store.multiStopTrips,
+          store.hoverInfo,
+          routesBeforeId,
+          theme,
+        ];
         if (lastStillInputs?.every((value, i) => value === inputs[i])) {
           rafId = running ? requestAnimationFrame(tick) : 0;
           return;
@@ -372,15 +381,24 @@ export function RouteMapViewport({
           hoveredRouteId: store.hoveredRouteId,
           hoveredStrandId: store.hoveredStrandId,
           strandPaths: strandPathsRef.current,
+          multiStopTrips: store.multiStopTrips,
+          multiStopColor: theme.multiStop,
+          hoveredTripId: store.hoverInfo?.kind === "trip" ? store.hoverInfo.trip.tripId : null,
           dotPositions,
           ripples: ripplesRef.current,
           hubs: store.hubs,
+          focusCity: store.focusCity?.coords ?? null,
           pulseFactor: reduceMotion ? 1 : 1 + 0.32 * Math.sin(elapsedSec * 3.0),
           onHoverRoute: (info, routeId, strandId) => {
             setCursor(info !== null);
             useMapStore.getState().setRouteHover(info, routeId, strandId);
           },
           onClickRoute: (route, tripIndex) => useMapStore.getState().clickRoute(route, tripIndex),
+          onHoverTrip: (info) => {
+            setCursor(info !== null);
+            useMapStore.getState().setTripHover(info);
+          },
+          onClickTrip: (trip) => useMapStore.getState().openTrip(trip.tripId),
           onHoverHub: (info) => {
             setCursor(info !== null);
             useMapStore.getState().setHubHover(info);
@@ -454,6 +472,19 @@ export function RouteMapViewport({
     if (!map || !cameraTarget || appliedCameraIdRef.current === cameraTarget.requestId) return;
     appliedCameraIdRef.current = cameraTarget.requestId;
     userMovedRef.current = true;
+    if (cameraTarget.bounds) {
+      // Room for the top bar (two rows plus the city chip on phones), the zoom
+      // ladder and city names (drawn right of their dot); never closer than a city view.
+      const narrow = map.getContainer().clientWidth < 640;
+      map.fitBounds(cameraTarget.bounds, {
+        padding: narrow
+          ? { top: 190, bottom: 70, left: 30, right: 150 }
+          : { top: 110, bottom: 90, left: 60, right: 110 },
+        maxZoom: 6,
+        duration: reducedMotion ? 0 : (cameraTarget.duration ?? 1050),
+      });
+      return;
+    }
     map.flyTo({
       center: cameraTarget.center,
       zoom: Math.min(MAX_CITY_ZOOM, Math.max(MIN_WORLD_ZOOM, cameraTarget.zoom)),
