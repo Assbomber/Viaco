@@ -22,6 +22,10 @@ interface SearchCityInputProps {
   segmentClassName?: string;
   /** Direction the autocomplete menu opens (use "up" when anchored near the bottom of the viewport). */
   dropdownDirection?: "down" | "up";
+  /** Keep the label for screen readers only (compact toolbars). */
+  hideLabel?: boolean;
+  /** Extra classes for the input (default variant). */
+  inputClassName?: string;
 }
 
 type Results =
@@ -45,6 +49,8 @@ export function SearchCityInput({
   variant = "default",
   segmentClassName = "",
   dropdownDirection = "down",
+  hideLabel = false,
+  inputClassName = "",
 }: SearchCityInputProps) {
   const listId = useId();
   const [editing, setEditing] = useState(false);
@@ -120,7 +126,9 @@ export function SearchCityInput({
       <label
         htmlFor={id}
         className={
-          isBar
+          hideLabel
+            ? "sr-only"
+            : isBar
             ? "mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-muted/90"
             : "mb-0.5 ml-2 block text-[10px] font-semibold uppercase tracking-wider text-fg-muted"
         }
@@ -172,8 +180,8 @@ export function SearchCityInput({
           onKeyDown={onKeyDown}
           className={
             isBar
-              ? "w-full min-w-0 bg-transparent p-0 text-[15px] font-medium text-fg placeholder-white/35 outline-none focus:outline-none focus-visible:outline-none"
-              : "w-full rounded-xl border border-tint/[0.08] bg-tint/[0.04] px-3 py-2 text-sm text-fg placeholder-fg-subtle transition-colors outline-none hover:bg-tint/[0.07] focus:border-emerald-500/70 focus:bg-canvas/90 focus:outline-none focus-visible:outline-none"
+              ? "w-full min-w-0 bg-transparent p-0 text-[15px] font-medium text-fg placeholder-fg-subtle outline-none focus:outline-none focus-visible:outline-none"
+              : `w-full rounded-xl border border-tint/[0.08] bg-tint/[0.04] px-3 py-2 text-sm text-fg placeholder-fg-subtle transition-colors outline-none hover:bg-tint/[0.07] focus:border-emerald-500/70 focus:bg-canvas/90 focus:outline-none focus-visible:outline-none ${inputClassName}`
           }
         />
       </div>

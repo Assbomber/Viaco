@@ -11,6 +11,32 @@ import type {
 /** Fired on `window` after a trip is published, so open maps and search views can refresh. */
 export const TRIP_PUBLISHED_EVENT = "viaco:trip-published";
 
+const PUBLISHED_AT_KEY = "viaco:published-at";
+/** How long the browser may reuse a cached map response (API: max-age=15, stale-while-revalidate=60). */
+const MAP_CACHE_WINDOW_MS = 90_000;
+
+/**
+ * True shortly after this browser published a trip: map reads should then
+ * skip the HTTP cache, or a cached response could hide the new trip.
+ */
+export function publishedRecently(): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(PUBLISHED_AT_KEY));
+    return at > 0 && Date.now() - at < MAP_CACHE_WINDOW_MS;
+  } catch {
+    return false;
+  }
+}
+
+function notePublished(trip: Trip): void {
+  try {
+    sessionStorage.setItem(PUBLISHED_AT_KEY, String(Date.now()));
+  } catch {
+    // Storage blocked: open maps still refresh through the event below.
+  }
+  window.dispatchEvent(new CustomEvent(TRIP_PUBLISHED_EVENT, { detail: trip }));
+}
+
 /** Cities matching what the visitor typed, best match first (`GET /v1/cities?q=`). */
 export async function searchCities(query: string, signal?: AbortSignal): Promise<City[]> {
   const params = new URLSearchParams({ q: query, limit: "8" });
@@ -46,7 +72,7 @@ export async function createTrip(body: CreateTripRequest): Promise<Trip> {
     body: JSON.stringify(body),
     timeoutMs: 10_000,
   });
-  window.dispatchEvent(new CustomEvent(TRIP_PUBLISHED_EVENT, { detail: trip }));
+  notePublished(trip);
   return trip;
 }
 

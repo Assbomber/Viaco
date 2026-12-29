@@ -368,6 +368,29 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/map/legs:
+    get:
+      tags: [Map]
+      summary: Trips on one map leg
+      description: |
+        Published trips departing in `[today, today + days)` that travel directly
+        from city `from` to city `to` (consecutive stops), in the order the map draws
+        their lines: by the date the leg starts, then trip id. At most 100.
+        Read when a map line is clicked, so it is never cached.
+      operationId: getMapLegTrips
+      parameters:
+        - { name: from, in: query, required: true, description: City id the leg starts in., schema: { type: string } }
+        - { name: to, in: query, required: true, description: City id the leg ends in., schema: { type: string } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
+      responses:
+        "200":
+          description: Trips on the leg.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MapLegTrips" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
 components:
   securitySchemes:
     session:
@@ -565,7 +588,7 @@ components:
           maxLength: 256
           description: |
             `key` from `POST /v1/uploads` (purpose `trip_cover`) after the file was uploaded.
-            Must be the caller's own upload of a JPEG, PNG or WebP of at most 1 MiB.
+            Must be the caller's own upload of a JPEG, PNG or WebP of at most 2 MiB.
             Blank is treated as null.
         itinerary:
           type: array
@@ -589,8 +612,8 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 1048576
-          description: Exact size of the file in bytes (1 MiB max for `trip_cover`).
+          maximum: 2097152
+          description: Exact size of the file in bytes (2 MiB max for `trip_cover`).
 
     PresignedUpload:
       type: object
@@ -779,6 +802,28 @@ components:
         travelers: { type: integer, description: Each trip's host plus its filled seats. }
         seats_available: { type: integer }
         next_departure: { type: string, format: date, description: Earliest date a trip leaves the first city of this leg. }
+
+    MapLegTrip:
+      type: object
+      required: [trip_id, leg_date, origin_name, destination_name, host_name, seats_available, currency, cost_per_seat_minor]
+      properties:
+        trip_id: { type: string, format: uuid }
+        leg_date: { type: string, format: date, description: Date the trip leaves the leg's first city. }
+        origin_name: { type: string, description: Where the whole trip starts. }
+        destination_name: { type: string, description: Where the whole trip ends. }
+        host_name: { type: string }
+        seats_available: { type: integer }
+        currency: { $ref: "#/components/schemas/Currency" }
+        cost_per_seat_minor: { type: integer, format: int64 }
+
+    MapLegTrips:
+      type: object
+      required: [window_days, data]
+      properties:
+        window_days: { type: integer }
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/MapLegTrip" }
 
     MapSnapshot:
       type: object

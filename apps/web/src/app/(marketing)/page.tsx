@@ -9,6 +9,7 @@ import { MatchTiers } from "@/features/home/components/MatchTiers";
 import { TrendingDestinations } from "@/features/home/components/TrendingDestinations";
 import { TrendingTripsRail } from "@/features/home/components/TrendingTripsRail";
 import { TrustPillars } from "@/features/home/components/TrustPillars";
+import { ScrollToTopButton } from "@/components/ui/ScrollToTopButton";
 
 export default async function HomePage() {
   const snapshot = await getHomeSnapshot();
@@ -24,6 +25,7 @@ export default async function HomePage() {
       <MatchTiers />
       <TrustPillars />
       <FinalCta />
+      <ScrollToTopButton />
     </LiveStatsProvider>
   );
 }

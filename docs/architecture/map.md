@@ -50,6 +50,7 @@ All map code lives in `apps/web/src/features/map/`.
 | `api/fetchMapRoutes.ts` | Calls `GET /v1/map/routes` and converts it to the map's view model. |
 | `hooks/useLiveRoutes.ts` | Loads routes on mount, refreshes every 60 s while visible, and right after a trip is published from this tab (`viaco:trip-published` event). |
 | `store/useMapStore.ts` | Map state: routes, filters, basemap view (`clean` / `labels`), date window (30/60/90 days, default 90). |
+| `lib/mapUrl.ts`, `hooks/useMapUrlSync.ts` | The `/map` URL: city, region, date window and tier are read from it on load and written back on every change (see [url-state.md](url-state.md)). |
 
 The API side is `apps/api/internal/mapfeed`: corridors are trip legs (consecutive stops), capped to the 500 busiest. It never adds up trips per request:
 

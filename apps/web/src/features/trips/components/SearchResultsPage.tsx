@@ -4,24 +4,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { ToastBanner } from "@/components/ui/ToastBanner";
-import { LoginDialog } from "@/features/auth/components/LoginDialog";
-import { useSession } from "@/features/auth/hooks/useSession";
 import type { FieldValue, PocMode } from "@/features/home/components/HeroSearchBar";
 import { ApiError } from "@/lib/api/client";
 import { TRIP_PUBLISHED_EVENT, searchCities, searchTrips } from "../api";
 import { formatMinorUnits } from "../lib/money";
-import { buildSearchUrl, humanizeCitySlug, parseSearchView, type SearchViewMode } from "../lib/searchUrl";
+import {
+  SEARCH_SORTS,
+  buildSearchUrl,
+  humanizeCitySlug,
+  parseSearchQuery,
+  type SearchQueryInput,
+  type SearchSort,
+  type SearchTier,
+  type SearchViewMode,
+} from "../lib/searchUrl";
 import { formatShortDate } from "../lib/tripDates";
-import type { City, MatchType, SearchMode, Trip, TripMatch } from "../types";
-import { HostRouteDialog } from "./HostRouteDialog";
+import type { City, MatchType, SearchMode, TripMatch } from "../types";
 import { SearchCityInput } from "./SearchCityInput";
 import { SearchResultCard } from "./SearchResultCard";
 import { SearchResultsMap } from "./SearchResultsMap";
 import { TripCalendarPopover } from "./TripCalendarPopover";
-import { TripDetailModal } from "./TripDetailModal";
-
-type TierFilter = "all" | MatchType;
-type SortBy = "best" | "soonest" | "cheapest" | "seats";
 
 const EMPTY_FIELD: FieldValue = { text: "", cityId: null };
 
@@ -46,17 +48,17 @@ function deriveMode(originId: string, destId: string): PocMode {
 export function SearchResultsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const session = useSession();
   const fromId = useId();
   const toId = useId();
 
-  // URL-derived query state
-  const urlOrigin = searchParams.get("origin")?.trim() ?? "";
-  const urlDest = searchParams.get("destination")?.trim() ?? "";
-  const urlDate = searchParams.get("date")?.trim() || null;
-  const urlOriginName = searchParams.get("originName")?.trim() ?? "";
-  const urlDestName = searchParams.get("destName")?.trim() ?? "";
-  const view: SearchViewMode = parseSearchView(searchParams.get("view"));
+  // URL-derived query state (the URL is the source of truth; see lib/searchUrl.ts)
+  const query = useMemo(() => parseSearchQuery(searchParams), [searchParams]);
+  const urlOrigin = query.originId ?? "";
+  const urlDest = query.destId ?? "";
+  const urlDate = query.date;
+  const urlOriginName = query.originLabel ?? "";
+  const urlDestName = query.destLabel ?? "";
+  const { view, tier: tierFilter, sort: sortBy } = query;
 
   const hasQuery = Boolean(urlOrigin || urlDest);
   const queryKey = `${urlOrigin}|${urlDest}|${urlOriginName}|${urlDestName}|${urlDate ?? ""}`;
@@ -79,8 +81,6 @@ export function SearchResultsPage() {
   const [inlineError, setInlineError] = useState<string | null>(null);
 
   // Filters, sorting & map sync state
-  const [tierFilter, setTierFilter] = useState<TierFilter>("all");
-  const [sortBy, setSortBy] = useState<SortBy>("best");
   const [hoveredTripId, setHoveredTripId] = useState<string | null>(null);
   const [mapSelectedTripId, setMapSelectedTripId] = useState<string | null>(null);
 
@@ -153,10 +153,9 @@ export function SearchResultsPage() {
   const totalMatches = hasQuery && result.key === fetchKey ? result.totalMatches : 0;
   const nextCursor = hasQuery && result.key === fetchKey ? result.nextCursor : undefined;
 
-  // Modals & toast
-  const [detailTripId, setDetailTripId] = useState<string | null>(null);
-  const [hostOpen, setHostOpen] = useState(false);
-  const [loginOpen, setLoginOpen] = useState(false);
+  // Trips and hosting open their own pages.
+  const openTrip = useCallback((tripId: string) => router.push(`/trips/${tripId}`), [router]);
+  const openHostPage = () => router.push("/host");
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -248,18 +247,24 @@ export function SearchResultsPage() {
     return () => window.removeEventListener(TRIP_PUBLISHED_EVENT, onPublished);
   }, []);
 
-  // View mode switcher (persisted in URL)
-  const setViewMode = (nextView: SearchViewMode) => {
-    const nextUrl = buildSearchUrl({
-      originId: urlOrigin || undefined,
-      originLabel: urlOriginName || undefined,
-      destId: urlDest || undefined,
-      destLabel: urlDestName || undefined,
-      date: urlDate,
-      view: nextView,
-    });
-    router.replace(nextUrl, { scroll: false });
-  };
+  // The current query as URL input, so a view, tier or sort change keeps the rest.
+  const currentQuery = (): SearchQueryInput => ({
+    originId: urlOrigin || undefined,
+    originLabel: urlOriginName || undefined,
+    destId: urlDest || undefined,
+    destLabel: urlDestName || undefined,
+    date: urlDate,
+    view,
+    tier: tierFilter,
+    sort: sortBy,
+  });
+  // Layout, tier and sort live in the URL (shareable, survive a reload). They
+  // replace the history entry so Back leaves the search instead of undoing filters.
+  const replaceQuery = (patch: Partial<SearchQueryInput>) =>
+    router.replace(buildSearchUrl({ ...currentQuery(), ...patch }), { scroll: false });
+  const setViewMode = (nextView: SearchViewMode) => replaceQuery({ view: nextView });
+  const setTierFilter = (tier: SearchTier) => replaceQuery({ tier });
+  const setSortBy = (sort: SearchSort) => replaceQuery({ sort });
 
   const resolveFieldCity = async (
     field: FieldValue,
@@ -302,6 +307,7 @@ export function SearchResultsPage() {
           destLabel: destResolved?.name,
           date: selectedDate,
           view,
+          sort: sortBy,
         })
       );
     } catch (err) {
@@ -320,11 +326,6 @@ export function SearchResultsPage() {
     setFrom(to);
     setTo(from);
     setInlineError(null);
-  };
-
-  const openHostDialog = () => {
-    if (session.status === "authenticated") setHostOpen(true);
-    else setLoginOpen(true);
   };
 
   // Counts per tier + filtered/sorted matches
@@ -402,10 +403,10 @@ export function SearchResultsPage() {
       if (view === "map") {
         setMapSelectedTripId(tripId);
       } else {
-        setDetailTripId(tripId);
+        openTrip(tripId);
       }
     },
-    [view]
+    [view, openTrip]
   );
 
   const renderResultsContent = (compact: boolean) => {
@@ -470,6 +471,7 @@ export function SearchResultsPage() {
                       destLabel: urlDestName || undefined,
                       date: null,
                       view,
+                      sort: sortBy,
                     })
                   )
                 }
@@ -480,7 +482,7 @@ export function SearchResultsPage() {
             ) : null}
             <button
               type="button"
-              onClick={openHostDialog}
+              onClick={openHostPage}
               className="cursor-pointer rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
             >
               + Host This Route
@@ -511,7 +513,7 @@ export function SearchResultsPage() {
               match={m}
               compact={compact}
               highlighted={hoveredTripId === m.id}
-              onSelect={setDetailTripId}
+              onSelect={openTrip}
               onHover={setHoveredTripId}
             />
           ))}
@@ -553,7 +555,7 @@ export function SearchResultsPage() {
               </div>
               <button
                 type="button"
-                onClick={openHostDialog}
+                onClick={openHostPage}
                 className="shrink-0 cursor-pointer rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-accent-soft transition-colors hover:bg-emerald-500/25"
               >
                 + Host this route
@@ -567,7 +569,7 @@ export function SearchResultsPage() {
                   match={m}
                   compact={compact}
                   highlighted={hoveredTripId === m.id}
-                  onSelect={setDetailTripId}
+                  onSelect={openTrip}
                   onHover={setHoveredTripId}
                 />
               ))}
@@ -600,7 +602,7 @@ export function SearchResultsPage() {
                   match={m}
                   compact={compact}
                   highlighted={hoveredTripId === m.id}
-                  onSelect={setDetailTripId}
+                  onSelect={openTrip}
                   onHover={setHoveredTripId}
                 />
               ))}
@@ -633,7 +635,7 @@ export function SearchResultsPage() {
                   match={m}
                   compact={compact}
                   highlighted={hoveredTripId === m.id}
-                  onSelect={setDetailTripId}
+                  onSelect={openTrip}
                   onHover={setHoveredTripId}
                 />
               ))}
@@ -941,7 +943,7 @@ export function SearchResultsPage() {
               <select
                 id="search-sort"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortBy)}
+                onChange={(e) => setSortBy(SEARCH_SORTS.find((v) => v === e.target.value) ?? "best")}
                 className="cursor-pointer rounded-xl border border-tint/[0.1] bg-canvas/85 px-2.5 py-1.5 text-xs font-medium text-fg focus:border-emerald-500/50 focus:outline-none"
               >
                 <option value="best">Sort: Best match</option>
@@ -1033,7 +1035,7 @@ export function SearchResultsPage() {
             </div>
             <button
               type="button"
-              onClick={openHostDialog}
+              onClick={openHostPage}
               className="cursor-pointer rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
             >
               + Host This Route
@@ -1068,7 +1070,7 @@ export function SearchResultsPage() {
                 <span className="text-xs text-fg-muted">Don&apos;t see your exact timing?</span>
                 <button
                   type="button"
-                  onClick={openHostDialog}
+                  onClick={openHostPage}
                   className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
                 >
                   + Host This Route
@@ -1160,7 +1162,7 @@ export function SearchResultsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setDetailTripId(mapSelectedMatch.id)}
+                    onClick={() => openTrip(mapSelectedMatch.id)}
                     className="cursor-pointer rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-[#04120c] transition-colors hover:bg-emerald-400"
                   >
                     View trip →
@@ -1185,21 +1187,6 @@ export function SearchResultsPage() {
         />
       ) : null}
 
-      {/* Trip Detail Modal */}
-      <TripDetailModal tripId={detailTripId} onClose={() => setDetailTripId(null)} />
-
-      {/* Host Route & Auth dialogs */}
-      <HostRouteDialog
-        open={hostOpen}
-        onClose={() => setHostOpen(false)}
-        onPublished={(trip: Trip) => {
-          setHostOpen(false);
-          setToast(`Live on the radar: ${trip.origin.name} → ${trip.destination.name}`);
-          setRefreshNonce((n) => n + 1);
-        }}
-        onUnauthorized={() => setLoginOpen(true)}
-      />
-      <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
       <ToastBanner message={toast} />
     </div>
   );

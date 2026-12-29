@@ -45,7 +45,7 @@ func TestRequestValidate(t *testing.T) {
 	cases := map[string]Request{
 		"purpose":        {Purpose: "avatar", ContentType: "image/webp", ContentLength: 1},
 		"content_type":   {Purpose: PurposeTripCover, ContentType: "text/html", ContentLength: 1},
-		"content_length": {Purpose: PurposeTripCover, ContentType: "image/png", ContentLength: 1<<20 + 1},
+		"content_length": {Purpose: PurposeTripCover, ContentType: "image/png", ContentLength: 2<<20 + 1},
 	}
 	for field, req := range cases {
 		if errs := req.Validate(); errs[field] == "" {
@@ -72,7 +72,7 @@ func TestVerify(t *testing.T) {
 	store := &fakeStorage{objects: map[string]storage.Object{
 		key: {Size: 2048, ContentType: "image/webp"},
 		"trip-covers/" + userID + "/33333333-3333-3333-3333-333333333333.webp": {Size: 2048, ContentType: "text/html"},
-		"trip-covers/" + userID + "/44444444-4444-4444-4444-444444444444.png":  {Size: 1<<20 + 1, ContentType: "image/png"},
+		"trip-covers/" + userID + "/44444444-4444-4444-4444-444444444444.png":  {Size: 2<<20 + 1, ContentType: "image/png"},
 	}}
 	svc := NewService(store)
 

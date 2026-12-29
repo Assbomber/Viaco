@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { buildMapUrl } from "@/features/map/lib/mapUrl";
 import type { TripSummary } from "../types";
 import { SectionHeading } from "./SectionHeading";
 
@@ -79,7 +80,7 @@ function TripCard({ trip, index }: { trip: TripSummary; index: number }) {
       </div>
 
       <Link
-        href={`/map?q=${encodeURIComponent(trip.to)}`}
+        href={buildMapUrl({ place: trip.to })}
         className="w-full rounded-xl border border-tint/[0.08] bg-tint/[0.06] py-2.5 text-center text-xs font-semibold text-fg transition-all hover:border-emerald-400 hover:bg-emerald-500 hover:text-slate-950"
       >
         View route

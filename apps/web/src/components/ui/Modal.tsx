@@ -22,7 +22,8 @@ interface ModalProps {
 /**
  * The site's modal: native <dialog> (focus trap, Escape, inert page) with a
  * header (icon, title, description, close), a body that scrolls on its own,
- * and an optional pinned footer. Colours come from the theme tokens.
+ * and an optional pinned footer. Colours come from the theme tokens; in dark
+ * mode it is flat like the full pages (`.surface-flat`): page background and a border.
  *
  * For a form, give the <form> an id inside the body and point the footer's
  * submit button at it with form="<id>".
@@ -66,17 +67,11 @@ export function Modal({ open, onClose, onOpen, title, description, icon, size = 
         if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
         pressedBackdrop.current = false;
       }}
-      className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} overflow-hidden rounded-3xl border border-tint/[0.08] bg-raised p-0 text-fg shadow-2xl shadow-black/40 backdrop:bg-black/70 backdrop:backdrop-blur-sm open:flex open:max-h-[calc(100dvh-2rem)] open:flex-col open:animate-fade-up`}
+      className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} surface-flat overflow-hidden rounded-3xl border border-line bg-raised p-0 text-fg shadow-2xl shadow-black/40 backdrop:bg-black/70 backdrop:backdrop-blur-sm open:flex open:max-h-[calc(100dvh-2rem)] open:flex-col open:animate-fade-up`}
     >
-      {/* Soft brand glow behind the header. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_70%_100%_at_50%_0%,var(--dialog-glow),transparent)]"
-      />
-
-      <header className="relative flex shrink-0 items-start gap-3 border-b border-tint/[0.06] px-5 pt-5 pb-4 sm:gap-4 sm:px-8 sm:pt-7 sm:pb-5">
+      <header className="relative flex shrink-0 items-start gap-3 border-b border-line px-5 pt-5 pb-4 sm:gap-4 sm:px-8 sm:pt-7 sm:pb-5">
         {icon ? (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/25 to-emerald-500/10 text-accent shadow-lg shadow-emerald-500/10">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-accent">
             {icon}
           </span>
         ) : null}
@@ -104,7 +99,7 @@ export function Modal({ open, onClose, onOpen, title, description, icon, size = 
 
       {footer ? (
         // On phones the actions share the row evenly; from sm up they sit at the right.
-        <footer className="relative flex shrink-0 items-center justify-end gap-3 border-t border-tint/[0.06] bg-raised px-5 py-4 *:flex-1 sm:px-8 sm:*:flex-none">
+        <footer className="relative flex shrink-0 items-center justify-end gap-3 border-t border-line bg-raised px-5 py-4 *:flex-1 sm:px-8 sm:*:flex-none">
           {footer}
         </footer>
       ) : null}

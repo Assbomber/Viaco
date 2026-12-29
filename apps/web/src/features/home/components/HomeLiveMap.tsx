@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { MapFeedStatus } from "@/features/map/components/MapFeedStatus";
 import { MapTooltip } from "@/features/map/components/MapTooltip";
+import { RouteTripOpener } from "@/features/map/components/RouteTripOpener";
 import type { RouteMapViewportHandle } from "@/features/map/components/RouteMapViewport";
 import { useLiveRoutes } from "@/features/map/hooks/useLiveRoutes";
 import { useMapTheme } from "@/features/map/hooks/useMapTheme";
@@ -54,10 +55,11 @@ export function HomeLiveMap({ dockHeight = 0 }: { dockHeight?: number }) {
   const { routes: palette } = useMapTheme();
   const travelerCount = routes.reduce((sum, r) => sum + r.travelers, 0);
 
-  // The hero is a showcase: always show every route, even if /map had a filter.
+  // The hero is a showcase: always show every route, even if /map had a filter or a city picked.
   useEffect(() => {
-    const { tierFilter, setTierFilter } = useMapStore.getState();
+    const { tierFilter, setTierFilter, focusCity, setFocusCity } = useMapStore.getState();
     if (tierFilter !== "all") setTierFilter("all");
+    if (focusCity) setFocusCity(null);
   }, []);
 
   // Frame live routes in the open upper viewport above the bottom-centered hero dock.
@@ -85,6 +87,7 @@ export function HomeLiveMap({ dockHeight = 0 }: { dockHeight?: number }) {
       </ErrorBoundary>
 
       <MapTooltip hoverInfo={hoverInfo} width={size.width} height={size.height} />
+      <RouteTripOpener />
 
       {/* Map chrome: top-right aligned with SiteHeader right edge */}
       <div className="pointer-events-none absolute top-3.5 right-4 z-20 flex flex-col items-end gap-2 sm:top-5 sm:right-6 lg:right-8">

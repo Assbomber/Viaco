@@ -86,7 +86,8 @@ var counters = []counter{
 // Apply adds (Add) or removes (Remove) one trip's contribution to the counter
 // tables, as the trip and its stops are now in tx. When the trip already
 // exists, the caller must hold its row lock (SELECT ... FOR UPDATE), so the
-// same trip is never applied twice at once.
+// same trip is never applied twice at once. It also marks the worker's map
+// snapshots stale, so the map shows the change on its next read.
 //
 // Both directions are safe under concurrent writers on the same rows, and
 // touch rows in key order, table by table, so writers cannot deadlock:
@@ -107,17 +108,27 @@ func Apply(ctx context.Context, tx pgx.Tx, tripID string, sign Sign) error {
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return fmt.Errorf("add trip to counters: %w", err)
 		}
-		return nil
 	case Remove:
 		for _, c := range counters {
 			if err := c.remove(ctx, tx, tripID); err != nil {
 				return fmt.Errorf("remove trip from %s: %w", c.table, err)
 			}
 		}
-		return nil
 	default:
 		return fmt.Errorf("projection: invalid sign %d", sign)
 	}
+	return invalidateMapSnapshots(ctx, tx)
+}
+
+// invalidateMapSnapshots marks the worker's map snapshots stale, so map reads
+// fall back to the counters just written (and see this trip at once) until
+// the worker's next rebuild. Only rows still marked fresh are touched, so a
+// burst of writes doesn't keep rewriting the same rows.
+func invalidateMapSnapshots(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `UPDATE map_snapshot_meta SET built_at = '-infinity' WHERE built_at <> '-infinity'`); err != nil {
+		return fmt.Errorf("invalidate map snapshots: %w", err)
+	}
+	return nil
 }
 
 func (c counter) upsert() string {
