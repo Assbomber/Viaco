@@ -57,13 +57,9 @@ export function RouteCorridorsFeed() {
                   {route.travelers} {route.travelers === 1 ? "traveler" : "travelers"}
                 </span>
               </div>
-              <div className="mt-0.5 flex items-center justify-between text-[10px] text-fg-muted">
-                <span className="truncate pr-2">
-                  {route.trips} {route.trips === 1 ? "trip" : "trips"} · next {formatShortDate(route.nextDeparture)}
-                </span>
-                <span className="font-mono-num shrink-0 text-fg-muted/80">
-                  {route.distKm.toLocaleString()} km
-                </span>
+              <div className="mt-0.5 truncate text-[10px] text-fg-muted">
+                {route.trips} {route.trips === 1 ? "trip" : "trips"} · {route.seatsAvailable}{" "}
+                {route.seatsAvailable === 1 ? "seat" : "seats"} open · next {formatShortDate(route.nextDeparture)}
               </div>
             </button>
           );

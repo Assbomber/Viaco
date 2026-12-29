@@ -62,10 +62,12 @@ export interface BuildDeckLayersParams {
   onHoverRoute: (info: HoverInfo | null, routeId: string | null, strandId: string | null) => void;
   onHoverHub: (info: HoverInfo | null) => void;
   onClickHub: (hub: CityHub) => void;
+  /** A strand was clicked: `tripIndex` is its 0-based line number within the corridor. */
+  onClickRoute: (route: RouteCorridor, tripIndex: number) => void;
 }
 
 /**
- * Builds the deck.gl layer stack, bottom to top: one strand per traveler,
+ * Builds the deck.gl layer stack, bottom to top: one strand per trip,
  * moving dots, arrival ripples and city hubs. City names are map labels
  * (hubLabels.ts), drawn above all of these.
  */
@@ -84,6 +86,7 @@ export function buildDeckLayers({
   onHoverRoute,
   onHoverHub,
   onClickHub,
+  onClickRoute,
 }: BuildDeckLayersParams): Layer[] {
   const layers: Layer[] = [];
 
@@ -121,13 +124,14 @@ export function buildDeckLayers({
         const rgb = lerpRgb(cA, cB, d.bundleFrac);
         if (d.id === hoveredRouteId) return [...rgb, 215];
 
-        const alpha = d.travelers >= 80 ? 64 : d.travelers >= 20 ? 96 : d.travelers >= 4 ? 155 : 225;
+        // Busier corridors draw more lines, each a little fainter.
+        const alpha = d.trips >= 40 ? 72 : d.trips >= 12 ? 110 : d.trips >= 4 ? 165 : 225;
         return [...rgb, alpha];
       },
       getWidth: (d) => {
         if (d.strandId === hoveredStrandId) return 3.2;
-        if (d.travelers === 1) return 2.1;
-        if (d.travelers <= 15) return 1.5;
+        if (d.trips === 1) return 2.2;
+        if (d.trips <= 8) return 1.7;
         return 1.05;
       },
       widthUnits: "pixels",
@@ -136,6 +140,9 @@ export function buildDeckLayers({
       jointRounded: true,
       billboard: true,
       onHover: handleRoutePick,
+      onClick: (info) => {
+        if (info.object) onClickRoute(info.object, info.object.userIndex - 1);
+      },
       updateTriggers: {
         getColor: [hoveredRouteId, hoveredStrandId, palette, hoverColor],
         getWidth: [hoveredStrandId],

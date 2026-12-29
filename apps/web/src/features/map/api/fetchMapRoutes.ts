@@ -1,3 +1,4 @@
+import { publishedRecently } from "@/features/trips/api";
 import { apiFetch } from "@/lib/api/client";
 import { getVolumeTier, haversineKm } from "../lib/geospatial";
 import type { CityHub, LngLat, RouteCorridor } from "../types";
@@ -47,8 +48,40 @@ export function toMapSnapshot(data: MapRoutesResponse): MapSnapshot {
   return { hubs, routes, generatedAt: data.generated_at };
 }
 
-/** Live corridors for trips departing in the next `days` days. */
-export async function fetchMapRoutes(days: number, signal?: AbortSignal): Promise<MapSnapshot> {
-  const data = await apiFetch<MapRoutesResponse>(`/v1/map/routes?days=${days}`, { signal, timeoutMs: 8000 });
+/**
+ * Live corridors for trips departing in the next `days` days. Just after a
+ * publish it skips the browser's HTTP cache (and refreshes it), so the new
+ * trip shows at once.
+ */
+export async function fetchMapRoutes(days: number, signal?: AbortSignal, fresh = false): Promise<MapSnapshot> {
+  const data = await apiFetch<MapRoutesResponse>(`/v1/map/routes?days=${days}`, {
+    signal,
+    timeoutMs: 8000,
+    // Skip the browser's HTTP cache after a publish, or when the map is known to be stale.
+    cache: fresh || publishedRecently() ? "reload" : "default",
+  });
   return toMapSnapshot(data);
+}
+
+/** One published trip that travels a map corridor (`GET /v1/map/legs`). */
+export interface LegTrip {
+  trip_id: string;
+  /** YYYY-MM-DD: when the trip leaves the corridor's first city. */
+  leg_date: string;
+  origin_name: string;
+  destination_name: string;
+  host_name: string;
+  seats_available: number;
+  currency: string;
+  cost_per_seat_minor: number;
+}
+
+/**
+ * The trips behind one corridor, in the order the map draws them as lines
+ * (line i is trip i).
+ */
+export async function fetchLegTrips(fromCityId: string, toCityId: string, days: number, signal?: AbortSignal): Promise<LegTrip[]> {
+  const qs = new URLSearchParams({ from: fromCityId, to: toCityId, days: String(days) });
+  const res = await apiFetch<{ data: LegTrip[] }>(`/v1/map/legs?${qs}`, { signal });
+  return res.data;
 }

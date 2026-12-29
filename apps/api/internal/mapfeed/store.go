@@ -16,7 +16,13 @@ const maxCorridors = 500
 type Store interface {
 	// Corridors aggregates published trips departing in [from, from+days).
 	Corridors(ctx context.Context, from time.Time, days int) ([]Corridor, []Hub, error)
+	// LegTrips lists the published trips travelling fromCity -> toCity as one
+	// leg and departing in [from, from+days), in the map's line order.
+	LegTrips(ctx context.Context, fromCity, toCity string, from time.Time, days int) ([]LegTrip, error)
 }
+
+// maxLegTrips bounds GET /v1/map/legs; a line on the map is never denser.
+const maxLegTrips = 100
 
 // PostgresStore implements Store backed by PostgreSQL.
 type PostgresStore struct {
@@ -141,6 +147,40 @@ func (s *PostgresStore) Corridors(ctx context.Context, from time.Time, days int)
 	return corridors, hubs, nil
 }
 
+// LegTrips returns the trips behind one corridor, in the order the map draws
+// its lines: by the date they leave the leg's first city, then by trip id. A
+// trip counts when it departs in the window, the same rule as Corridors.
+func (s *PostgresStore) LegTrips(ctx context.Context, fromCity, toCity string, from time.Time, days int) ([]LegTrip, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT t.id, to_char(a.departure_date, 'YYYY-MM-DD'), o.name, d.name, u.name,
+		       t.open_seats - t.seats_filled, t.currency, t.cost_per_seat_minor
+		FROM trip_stops a
+		JOIN trip_stops b ON b.trip_id = a.trip_id AND b.position = a.position + 1
+		JOIN trips t ON t.id = a.trip_id
+		JOIN cities o ON o.id = t.origin_city_id
+		JOIN cities d ON d.id = t.destination_city_id
+		JOIN users u ON u.id = t.host_id
+		WHERE a.city_id = $1 AND b.city_id = $2
+		  AND a.departure_date >= $3::date -- a leg starts on or after its trip's departure (idx_trip_stops_city_departure)
+		  AND t.status = 'published'
+		  AND t.departure_date >= $3::date AND t.departure_date < $3::date + $4::int
+		ORDER BY a.departure_date, t.id
+		LIMIT $5`, fromCity, toCity, from, days, maxLegTrips)
+	if err != nil {
+		return nil, fmt.Errorf("list leg trips: %w", err)
+	}
+	trips, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (LegTrip, error) {
+		var lt LegTrip
+		err := r.Scan(&lt.TripID, &lt.LegDate, &lt.OriginName, &lt.DestinationName, &lt.HostName,
+			&lt.SeatsAvailable, &lt.Currency, &lt.CostPerSeatMinor)
+		return lt, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan leg trips: %w", err)
+	}
+	return trips, nil
+}
+
 // BuildSnapshots rebuilds the map snapshot of every window in SnapshotWindows
 // for windows starting on today, in one transaction: readers see the old
 // snapshot or the new one, never a mix. When another worker is already
@@ -149,6 +189,13 @@ func BuildSnapshots(ctx context.Context, pool *pgxpool.Pool, today time.Time) (b
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtext('viaco:map_snapshots'))`).Scan(&built); err != nil || !built {
 			return err
+		}
+		// Trip writes mark the snapshots stale (projection.Apply). Holding this
+		// lock makes a write that lands during the build wait and mark the new
+		// snapshot stale after it commits, instead of being missed by it. Map
+		// reads (ACCESS SHARE) are not blocked.
+		if _, err := tx.Exec(ctx, `LOCK TABLE map_snapshot_meta IN EXCLUSIVE MODE`); err != nil {
+			return fmt.Errorf("lock map snapshots: %w", err)
 		}
 		for _, w := range SnapshotWindows {
 			batch := &pgx.Batch{}

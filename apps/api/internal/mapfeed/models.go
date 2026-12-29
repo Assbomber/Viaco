@@ -36,3 +36,22 @@ type Snapshot struct {
 	Hubs        []Hub      `json:"hubs"`
 	Routes      []Corridor `json:"routes"`
 }
+
+// LegTrip is one published trip that travels a map corridor's leg.
+type LegTrip struct {
+	TripID string `json:"trip_id"`
+	// LegDate is when the trip leaves the leg's first city (YYYY-MM-DD).
+	LegDate          string `json:"leg_date"`
+	OriginName       string `json:"origin_name"`
+	DestinationName  string `json:"destination_name"`
+	HostName         string `json:"host_name"`
+	SeatsAvailable   int    `json:"seats_available"`
+	Currency         string `json:"currency"`
+	CostPerSeatMinor int64  `json:"cost_per_seat_minor"`
+}
+
+// LegTrips is the response of GET /v1/map/legs.
+type LegTrips struct {
+	WindowDays int       `json:"window_days"`
+	Trips      []LegTrip `json:"data"`
+}

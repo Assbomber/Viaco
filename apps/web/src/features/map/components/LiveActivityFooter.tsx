@@ -3,13 +3,10 @@
 import { useMemo } from "react";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { MAP_DATE_WINDOWS } from "../lib/mapUrl";
 import { useMapStore } from "../store/useMapStore";
 
-const WINDOW_OPTIONS: Array<{ value: "30" | "60" | "90"; label: string }> = [
-  { value: "30", label: "30d" },
-  { value: "60", label: "60d" },
-  { value: "90", label: "90d" },
-];
+const WINDOW_OPTIONS = MAP_DATE_WINDOWS.map((days) => ({ value: String(days), label: `${days}d` }));
 
 /** Compact bottom live ticker & date-window pill preserving >=85% pure map viewport. */
 export function LiveActivityFooter() {
@@ -50,8 +47,8 @@ export function LiveActivityFooter() {
 
         <SegmentedControl
           options={WINDOW_OPTIONS}
-          value={String(dateWindowDays) as "30" | "60" | "90"}
-          onChange={(val) => setDateWindowDays(Number(val) as 30 | 60 | 90)}
+          value={String(dateWindowDays)}
+          onChange={(val) => setDateWindowDays(MAP_DATE_WINDOWS.find((d) => String(d) === val) ?? dateWindowDays)}
           size="xs"
         />
       </GlassPanel>

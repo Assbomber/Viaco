@@ -12,8 +12,16 @@ import (
 )
 
 type fakeStore struct {
-	from time.Time
-	days int
+	from     time.Time
+	days     int
+	legFrom  string
+	legTo    string
+	legTrips []LegTrip
+}
+
+func (s *fakeStore) LegTrips(_ context.Context, fromCity, toCity string, from time.Time, days int) ([]LegTrip, error) {
+	s.legFrom, s.legTo, s.from, s.days = fromCity, toCity, from, days
+	return s.legTrips, nil
 }
 
 func (s *fakeStore) Corridors(_ context.Context, from time.Time, days int) ([]Corridor, []Hub, error) {
@@ -66,6 +74,34 @@ func TestRoutesValidatesDays(t *testing.T) {
 	for _, bad := range []string{"0", "366", "abc"} {
 		if rec := get(e, "/v1/map/routes?days="+bad); rec.Code != http.StatusUnprocessableEntity {
 			t.Fatalf("days=%s: expected 422, got %d", bad, rec.Code)
+		}
+	}
+}
+
+func TestLegsListsTripsOnTheLeg(t *testing.T) {
+	store := &fakeStore{legTrips: []LegTrip{{TripID: "t1", LegDate: "2027-01-12"}, {TripID: "t2", LegDate: "2027-01-14"}}}
+	rec := get(newTestServer(store), "/v1/map/legs?from=mumbai&to=goa&days=30")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	if store.legFrom != "mumbai" || store.legTo != "goa" || store.days != 30 ||
+		!store.from.Equal(time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("unexpected query: %s -> %s from %v, %d days", store.legFrom, store.legTo, store.from, store.days)
+	}
+	var body LegTrips
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.WindowDays != 30 || len(body.Trips) != 2 || body.Trips[0].TripID != "t1" {
+		t.Fatalf("unexpected body: %+v", body)
+	}
+}
+
+func TestLegsValidatesQuery(t *testing.T) {
+	e := newTestServer(&fakeStore{})
+	for _, path := range []string{"/v1/map/legs?to=goa", "/v1/map/legs?from=mumbai", "/v1/map/legs?from=mumbai&to=goa&days=0"} {
+		if rec := get(e, path); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("%s: expected 422, got %d", path, rec.Code)
 		}
 	}
 }

@@ -59,8 +59,10 @@ export function MapTooltip({ hoverInfo, width, height }: MapTooltipProps) {
                 Next departure{" "}
                 <span className="font-mono-num text-fg">{formatShortDate(hoverInfo.route.nextDeparture)}</span>
               </span>
-              <span>
-                <span className="font-mono-num text-fg">{hoverInfo.route.distKm.toLocaleString()}</span> km
+              <span className="font-medium text-accent">
+                {hoverInfo.route.trips > 1 && hoverInfo.userIndex
+                  ? `Click to view trip ${hoverInfo.userIndex} of ${hoverInfo.route.trips}`
+                  : "Click to view trip"}
               </span>
             </div>
           </>

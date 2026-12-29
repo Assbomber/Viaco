@@ -174,6 +174,52 @@ func TestIntegrationProjections(t *testing.T) {
 		}
 		requireNoDrift(t, ctx, pool, "after rebuilding the truncated counters")
 	})
+
+	t.Run("a new trip is on the map at once, even with a fresh snapshot", func(t *testing.T) {
+		maps := mapfeed.NewPostgresStore(pool)
+		from := today().Time
+		if built, err := mapfeed.BuildSnapshots(ctx, pool, from); err != nil || !built {
+			t.Fatalf("build snapshots: built=%v err=%v", built, err)
+		}
+
+		tr := createTrip(t, ctx, store, hostID(t, ctx, pool, "host-a"), trip.Date{Time: from.AddDate(0, 0, 5)}, "delhi", "jaipur")
+
+		routes, _, err := maps.Corridors(ctx, from, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, r := range routes {
+			found = found || (r.OriginCityID == "delhi" && r.DestinationCityID == "jaipur")
+		}
+		if !found {
+			t.Fatal("the new trip's leg is missing from the map: the snapshot was not invalidated")
+		}
+
+		legs, err := maps.LegTrips(ctx, "delhi", "jaipur", from, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Other tests share the database and may have trips on this leg too.
+		var got *mapfeed.LegTrip
+		for i := range legs {
+			if legs[i].TripID == tr.ID {
+				got = &legs[i]
+			}
+		}
+		if got == nil || got.LegDate != tr.DepartureDate.Format("2006-01-02") || got.OriginName != "Delhi" || got.HostName != "host-a" {
+			t.Fatalf("leg trips: got %+v, want the new trip", legs)
+		}
+		reverse, err := maps.LegTrips(ctx, "jaipur", "delhi", from, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range reverse {
+			if l.TripID == tr.ID {
+				t.Fatalf("reverse leg lists the new trip: %+v", l)
+			}
+		}
+	})
 }
 
 // liveMap is the map query before the counter tables: it adds up trips directly.

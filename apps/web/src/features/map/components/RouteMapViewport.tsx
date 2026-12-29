@@ -37,7 +37,7 @@ import type { ArrivalRipple, MovingDot, StrandPath } from "../types";
 /** How far a route's strands fan apart mid-route (0 = single line). */
 const BUNDLE_SPREAD = 0.42;
 const MAX_RIPPLES = 12;
-/** Strands (one per traveler) drawn per corridor; busier corridors just look as full. */
+/** Strands (one per trip) drawn per corridor; busier corridors just look as full. */
 const MAX_STRANDS_PER_ROUTE = 120;
 export interface RouteMapViewportHandle {
   zoomIn: () => void;
@@ -60,7 +60,8 @@ interface RouteMapViewportProps {
 
 /**
  * 2D live route map: MapLibre basemap + deck.gl overlay with one curved
- * strand per traveler and dots moving along them.
+ * strand per trip and a dot moving along each. Clicking a strand opens its
+ * trip (see RouteTripOpener).
  *
  * Animation state (dot positions, ripples) lives in refs so frames never
  * trigger React re-renders. The loop pauses while the map is offscreen.
@@ -124,7 +125,8 @@ export function RouteMapViewport({
     const prevPhases = new Map(dotsRef.current.map((d) => [d.id, d.t]));
 
     activeRoutes.forEach((route, rIdx) => {
-      const count = Math.min(route.travelers, MAX_STRANDS_PER_ROUTE);
+      // One line per trip, in the order GET /v1/map/legs lists them: line k opens trip k.
+      const count = Math.max(1, Math.min(route.trips, MAX_STRANDS_PER_ROUTE));
       const volumeSpread = count === 1 ? 0.35 : Math.min(1, 0.28 + Math.log10(count) * 0.36);
       const spread = BUNDLE_SPREAD * volumeSpread;
 
@@ -300,7 +302,8 @@ export function RouteMapViewport({
 
     // Interleaved: deck.gl draws inside the map's own WebGL context, so routes
     // sit under the map's labels (beforeId) instead of on a canvas above them.
-    const overlay = new MapboxOverlay({ interleaved: true, layers: [] });
+    // pickingRadius: thin lines stay easy to hover and tap (each opens a trip).
+    const overlay = new MapboxOverlay({ interleaved: true, layers: [], pickingRadius: 6 });
     map.addControl(overlay as unknown as maplibregl.IControl);
 
     const setCursor = (pointer: boolean) => {
@@ -373,8 +376,11 @@ export function RouteMapViewport({
           ripples: ripplesRef.current,
           hubs: store.hubs,
           pulseFactor: reduceMotion ? 1 : 1 + 0.32 * Math.sin(elapsedSec * 3.0),
-          onHoverRoute: (info, routeId, strandId) =>
-            useMapStore.getState().setRouteHover(info, routeId, strandId),
+          onHoverRoute: (info, routeId, strandId) => {
+            setCursor(info !== null);
+            useMapStore.getState().setRouteHover(info, routeId, strandId);
+          },
+          onClickRoute: (route, tripIndex) => useMapStore.getState().clickRoute(route, tripIndex),
           onHoverHub: (info) => {
             setCursor(info !== null);
             useMapStore.getState().setHubHover(info);

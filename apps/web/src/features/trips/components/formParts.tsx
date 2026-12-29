@@ -5,9 +5,14 @@ import type { ReactNode } from "react";
 // Colours, borders and focus come from .field and .panel (globals.css), so every
 // form shares them and a field inside a panel takes the inset colour by itself.
 // 16px text on phones: iOS Safari zooms the page into any field smaller than that.
-export const inputClass = "field w-full rounded-xl px-4 py-3 text-base sm:text-[15px]";
+export const inputClass = "field w-full rounded-xl px-3 py-2.5 text-base sm:text-sm";
 
-export const panelClass = "panel p-4 sm:p-5";
+/** A grouped section of the form (prototype: rounded-xl, p-3.5). */
+export const panelClass = "panel rounded-xl p-3.5";
+
+/** Title and helper line of a panel. */
+export const panelTitleClass = "block text-xs font-semibold text-fg";
+export const panelHelpClass = "mt-0.5 text-[11px] text-fg-muted";
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -31,7 +36,7 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-fg-secondary">
+      <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-fg-secondary">
         {label}
       </label>
       {children}
@@ -43,7 +48,7 @@ export function Field({
 export function SelectChevron() {
   return (
     <svg
-      className="pointer-events-none absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 text-fg-secondary"
+      className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-fg-secondary"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

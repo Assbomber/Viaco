@@ -25,7 +25,7 @@
  * Status text: accent (brand), accent-soft, warning, danger, info, highlight.
  * headline-from/to: the gradient on hero headline words.
  * field*, focus-ring, danger-*: form fields (see .field below).
- * panel*: grouped sections of a form (.panel). dialog-glow: modal headers.
+ * panel*: grouped sections of a form (.panel).
  * ------------------------------------------------------------------ */
 :root,
 [data-theme="dark"] {
@@ -66,7 +66,6 @@
   --panel: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.008)), #0a0f1c;
   --panel-border: rgba(255, 255, 255, 0.07);
   --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --dialog-glow: rgba(16, 185, 129, 0.16);
 
   --glass-bg: rgba(10, 16, 29, 0.92);
   --glass-border: rgba(255, 255, 255, 0.1);
@@ -76,6 +75,23 @@
   --scrollbar-hover: #334155;
   --selection: rgba(16, 185, 129, 0.3);
   --selection-fg: #a7f3d0;
+}
+
+/*
+ * Flat surfaces (/host, /trips/[id] and dialogs): in dark mode, cards, panels
+ * and fields share the page background and are told apart by their borders,
+ * not by stacked shades of blue. Light mode keeps its white cards. Opt in
+ * with the class on a wrapper; the rest of the site is unchanged.
+ */
+[data-theme="dark"] .surface-flat {
+  --raised: var(--canvas);
+  --panel: var(--canvas);
+  --panel-border: var(--line);
+  --panel-shadow: none;
+  --field: var(--canvas);
+  --field-inset: var(--canvas);
+  --field-border: rgba(255, 255, 255, 0.12);
+  --field-border-hover: rgba(255, 255, 255, 0.22);
 }
 
 [data-theme="light"] {
@@ -116,7 +132,6 @@
   --panel: #f6f7f9;
   --panel-border: rgba(15, 23, 42, 0.08);
   --panel-shadow: none;
-  --dialog-glow: rgba(16, 185, 129, 0.1);
 
   --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(15, 23, 42, 0.1);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buildMapUrl } from "@/features/map/lib/mapUrl";
 import type { DestinationTrend } from "../types";
 import { SectionHeading } from "./SectionHeading";
 
@@ -23,7 +24,7 @@ export function TrendingDestinations({ destinations }: { destinations: Destinati
           {destinations.map((d, i) => (
             <li key={d.id} className="reveal">
               <Link
-                href={`/map?q=${encodeURIComponent(d.place)}`}
+                href={buildMapUrl({ place: d.place })}
                 className="trip-card group flex h-full flex-col gap-4 rounded-2xl border border-tint/[0.08] bg-raised/80 p-5 hover:border-emerald-500/40"
               >
                 <div className="flex items-start justify-between gap-3">

@@ -48,17 +48,6 @@ export function SiteHeader({ centerSlot }: SiteHeaderProps) {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <HostRouteButton />
-          {/* From sm up: on phones the hero's live map has its own "Open full map" button. */}
-          <Link
-            href="/map"
-            className="hidden items-center gap-2 rounded-xl whitespace-nowrap bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/25 transition-all hover:bg-emerald-400 active:scale-95 sm:inline-flex sm:px-4 sm:text-sm"
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-radar-pulse rounded-full bg-slate-950/60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-950" />
-            </span>
-            Live map
-          </Link>
           <AccountMenu />
         </div>
       </div>
