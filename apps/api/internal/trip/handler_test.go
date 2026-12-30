@@ -37,16 +37,23 @@ func (fakeAuthStore) GetUserBySessionToken(_ context.Context, raw string) (auth.
 }
 
 type fakeStore struct {
-	trips      []Trip
-	matches    []TripMatch
-	matchTotal int64
-	created    *CreateTripInput
-	lastList   ListFilter
-	lastSearch SearchFilter
-	cancelled  map[string]bool
+	trips        []Trip
+	matches      []TripMatch
+	matchTotal   int64
+	calendarDays []CalendarDay
+	created      *CreateTripInput
+	lastList     ListFilter
+	lastSearch   SearchFilter
+	lastCalendar CalendarFilter
+	cancelled    map[string]bool
 	// last city search
 	searchKey   string
 	searchLimit int
+}
+
+func (s *fakeStore) SearchCalendar(_ context.Context, f CalendarFilter) ([]CalendarDay, error) {
+	s.lastCalendar = f
+	return s.calendarDays, nil
 }
 
 func (s *fakeStore) SearchTrips(_ context.Context, f SearchFilter) (SearchResult, error) {
@@ -418,6 +425,69 @@ func TestSearchTripsHandler(t *testing.T) {
 		"/v1/trips/search?origin=delhi&date=2027-01-20&limit=0",
 		"/v1/trips/search?origin=delhi&date=2027-01-20&limit=101",
 		"/v1/trips/search?origin=delhi&date=2027-01-20&cursor=nope",
+	} {
+		if rec := do(e, http.MethodGet, path, "", ""); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: expected 422, got %d: %s", path, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestSearchCalendarHandler(t *testing.T) {
+	d, _ := ParseDate("2027-01-15")
+	store := &fakeStore{
+		calendarDays: []CalendarDay{
+			{
+				Date:        d,
+				Trips:       2,
+				Travelers:   5,
+				Seats:       4,
+				PrimaryTier: MatchExact,
+				Tiers: CalendarTiers{
+					Exact:   CalendarTierCount{Trips: 1, Travelers: 3, Seats: 2},
+					Overlap: CalendarTierCount{Trips: 1, Travelers: 2, Seats: 2},
+				},
+			},
+		},
+	}
+	e := newTestServer(store)
+
+	rec := do(e, http.MethodGet, "/v1/trips/calendar?origin=delhi&destination=mumbai&from=2027-01-01&to=2027-01-31", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var resp CalendarResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Scope != CalendarScopeBoth || len(resp.Days) != 1 || resp.Days[0].Travelers != 5 || resp.Days[0].PrimaryTier != MatchExact {
+		t.Fatalf("unexpected calendar response: %+v", resp)
+	}
+	if store.lastCalendar.From.String() != "2027-01-01" || store.lastCalendar.To.String() != "2027-01-31" {
+		t.Fatalf("unexpected filter: %+v", store.lastCalendar)
+	}
+	if got := rec.Header().Get("Cache-Control"); got == "" {
+		t.Fatalf("expected Cache-Control header")
+	}
+
+	// Default range and single/all scopes.
+	if rec := do(e, http.MethodGet, "/v1/trips/calendar", "", ""); rec.Code != http.StatusOK || store.lastCalendar.Scope() != CalendarScopeAll {
+		t.Fatalf("all scope failed: code=%d scope=%s", rec.Code, store.lastCalendar.Scope())
+	}
+	if rec := do(e, http.MethodGet, "/v1/trips/calendar?origin=delhi", "", ""); rec.Code != http.StatusOK || store.lastCalendar.Scope() != CalendarScopeFrom {
+		t.Fatalf("from scope failed: code=%d scope=%s", rec.Code, store.lastCalendar.Scope())
+	}
+	if rec := do(e, http.MethodGet, "/v1/trips/calendar?destination=mumbai", "", ""); rec.Code != http.StatusOK || store.lastCalendar.Scope() != CalendarScopeTo {
+		t.Fatalf("to scope failed: code=%d scope=%s", rec.Code, store.lastCalendar.Scope())
+	}
+
+	// Validation errors.
+	for _, path := range []string{
+		"/v1/trips/calendar?from=bad",
+		"/v1/trips/calendar?to=bad",
+		"/v1/trips/calendar?from=2027-02-01&to=2027-01-31",
+		"/v1/trips/calendar?from=2027-01-01&to=2027-04-01",
+		"/v1/trips/calendar?origin=delhi&destination=delhi",
+		"/v1/trips/calendar?origin=Bad!",
 	} {
 		if rec := do(e, http.MethodGet, path, "", ""); rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: expected 422, got %d: %s", path, rec.Code, rec.Body)

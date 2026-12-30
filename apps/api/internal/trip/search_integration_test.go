@@ -303,6 +303,51 @@ func TestIntegrationSearchTrips(t *testing.T) {
 			t.Fatalf("expected empty result, got total=%d len=%d", res.Total, len(res.Matches))
 		}
 	})
+
+	t.Run("search calendar reads search_day_counts accurately", func(t *testing.T) {
+		calDay := d(12)
+		createRoute(t, ctx, store, host, []stopSpec{
+			{"delhi", nil, ptr(calDay)},
+			{"jaipur", ptr(calDay), ptr(calDay)},
+			{"mumbai", ptr(calDay), nil},
+		}, 3)
+
+		// All scope: 1 bookable trip, 1 traveler (host), 3 open seats.
+		allDays, err := store.SearchCalendar(ctx, trip.CalendarFilter{From: calDay, To: calDay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(allDays) != 1 || allDays[0].Trips != 1 || allDays[0].Travelers != 1 || allDays[0].Seats != 3 || allDays[0].PrimaryTier != trip.MatchExact {
+			t.Fatalf("all scope unexpected: %+v", allDays)
+		}
+
+		// From waypoint (jaipur): tier 2 -> overlap.
+		fromDays, err := store.SearchCalendar(ctx, trip.CalendarFilter{OriginCityID: "jaipur", From: calDay, To: calDay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(fromDays) != 1 || fromDays[0].PrimaryTier != trip.MatchOverlap || fromDays[0].Tiers.Overlap.Travelers != 1 {
+			t.Fatalf("from waypoint unexpected: %+v", fromDays)
+		}
+
+		// To destination (mumbai): tier 3 -> convergence.
+		toDays, err := store.SearchCalendar(ctx, trip.CalendarFilter{DestinationCityID: "mumbai", From: calDay, To: calDay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(toDays) != 1 || toDays[0].PrimaryTier != trip.MatchConvergence || toDays[0].Tiers.Convergence.Travelers != 1 {
+			t.Fatalf("to destination unexpected: %+v", toDays)
+		}
+
+		// Both (delhi -> mumbai on same day): no double counting in headline counts.
+		bothDays, err := store.SearchCalendar(ctx, trip.CalendarFilter{OriginCityID: "delhi", DestinationCityID: "mumbai", From: calDay, To: calDay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(bothDays) != 1 || bothDays[0].Trips != 1 || bothDays[0].Travelers != 1 || bothDays[0].PrimaryTier != trip.MatchExact || bothDays[0].Tiers.Convergence.Trips != 1 {
+			t.Fatalf("both scope unexpected: %+v", bothDays)
+		}
+	})
 }
 
 type stopSpec struct {

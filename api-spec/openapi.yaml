@@ -251,6 +251,29 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
+  /v1/trips/calendar:
+    get:
+      tags: [Trips]
+      summary: Search calendar day counts
+      description: |
+        Returns pre-aggregated per-day counts of bookable trips, live travelers
+        (`1 + seats_filled` per trip), and open seats directly from the
+        `search_day_counts` table. At most 62 days may be requested at once.
+      operationId: searchCalendar
+      parameters:
+        - { name: origin, in: query, description: Optional origin/boarding city id., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: destination, in: query, description: Optional destination/alighting city id (must differ from `origin`)., schema: { $ref: "#/components/schemas/CityId" } }
+        - { name: from, in: query, description: Start date (`YYYY-MM-DD`, defaults to today UTC)., schema: { type: string, format: date } }
+        - { name: to, in: query, description: End date (`YYYY-MM-DD`, defaults to `from + 41 days`)., schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Per-day counts for days with at least one bookable trip.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarResponse" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
   /v1/trips/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1028,6 +1051,46 @@ components:
         next_cursor:
           type: string
           description: Present when another page exists; pass back as `cursor`.
+
+    CalendarScope:
+      type: string
+      enum: [all, from, to, both]
+
+    CalendarTierCount:
+      type: object
+      required: [trips, travelers, seats]
+      properties:
+        trips: { type: integer }
+        travelers: { type: integer, description: "1 + seats_filled per bookable trip." }
+        seats: { type: integer, description: "open_seats - seats_filled across bookable trips." }
+
+    CalendarDay:
+      type: object
+      required: [date, trips, travelers, seats, primary_tier, tiers]
+      properties:
+        date: { type: string, format: date }
+        trips: { type: integer }
+        travelers: { type: integer }
+        seats: { type: integer }
+        primary_tier: { $ref: "#/components/schemas/MatchType" }
+        tiers:
+          type: object
+          required: [exact, overlap, convergence]
+          properties:
+            exact: { $ref: "#/components/schemas/CalendarTierCount" }
+            overlap: { $ref: "#/components/schemas/CalendarTierCount" }
+            convergence: { $ref: "#/components/schemas/CalendarTierCount" }
+
+    CalendarResponse:
+      type: object
+      required: [from, to, scope, days]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        scope: { $ref: "#/components/schemas/CalendarScope" }
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/CalendarDay" }
 
     TripPage:
       type: object

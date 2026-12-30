@@ -64,6 +64,7 @@ func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc)
 	g.GET("/cities", h.SearchCities)
 	g.GET("/trips", h.ListTrips)
 	g.GET("/trips/search", h.SearchTrips)
+	g.GET("/trips/calendar", h.SearchCalendar)
 	g.POST("/trips", h.CreateTrip, requireAuth)
 	g.GET("/trips/:id", h.GetTrip)
 	g.DELETE("/trips/:id", h.CancelTrip, requireAuth)
@@ -268,6 +269,87 @@ func (h *Handler) parseSearchFilter(c *echo.Context) (SearchFilter, map[string]s
 		return SearchFilter{}, fields
 	}
 	return f, nil
+}
+
+// SearchCalendar returns pre-aggregated per-day bookable trip, traveler, and
+// seat counts from search_day_counts for the search calendar popover.
+//
+// Query: origin (optional city id), destination (optional city id),
+// from (YYYY-MM-DD, defaults to today UTC), to (YYYY-MM-DD, defaults to from+41d;
+// max span 62 days inclusive).
+func (h *Handler) SearchCalendar(c *echo.Context) error {
+	ctx := c.Request().Context()
+	f, fields := h.parseCalendarFilter(c)
+	if fields != nil {
+		return httpx.ValidationFailed(c, fields)
+	}
+
+	days, err := h.store.SearchCalendar(ctx, f)
+	if err != nil {
+		slog.ErrorContext(ctx, "search calendar", "err", err)
+		return httpx.Error(c, http.StatusInternalServerError, "failed to load calendar counts")
+	}
+	if days == nil {
+		days = []CalendarDay{}
+	}
+	c.Response().Header().Set("Cache-Control", "no-store")
+	return c.JSON(http.StatusOK, CalendarResponse{
+		From:  f.From,
+		To:    f.To,
+		Scope: f.Scope(),
+		Days:  days,
+	})
+}
+
+func (h *Handler) parseCalendarFilter(c *echo.Context) (CalendarFilter, map[string]string) {
+	fields := map[string]string{}
+	from := h.today()
+	if v := c.QueryParam("from"); v != "" {
+		d, err := ParseDate(v)
+		if err != nil {
+			fields["from"] = err.Error()
+		} else {
+			from = d
+		}
+	}
+	to := from.AddDays(41)
+	if v := c.QueryParam("to"); v != "" {
+		d, err := ParseDate(v)
+		if err != nil {
+			fields["to"] = err.Error()
+		} else {
+			to = d
+		}
+	}
+	if fields["from"] == "" && fields["to"] == "" {
+		if to.Before(from.Time) {
+			fields["to"] = "must be on or after from"
+		} else if DurationDays(from, to) > maxCalendarSpanDays {
+			fields["to"] = "date range must be at most " + strconv.Itoa(maxCalendarSpanDays) + " days"
+		}
+	}
+
+	origin := c.QueryParam("origin")
+	dest := c.QueryParam("destination")
+	if origin != "" && !cityIDPattern.MatchString(origin) {
+		fields["origin"] = "is not a valid city id"
+	}
+	if dest != "" && !cityIDPattern.MatchString(dest) {
+		fields["destination"] = "is not a valid city id"
+	}
+	if origin != "" && origin == dest {
+		fields["destination"] = "must differ from origin"
+	}
+
+	if len(fields) > 0 {
+		return CalendarFilter{}, fields
+	}
+	return CalendarFilter{
+		OriginCityID:      origin,
+		DestinationCityID: dest,
+		From:              from,
+		To:                to,
+	}, nil
 }
 
 // ListTrips returns upcoming published trips, paginated by cursor.

@@ -82,7 +82,17 @@ export function SearchResultsPage() {
 
   // Filters, sorting & map sync state
   const [hoveredTripId, setHoveredTripId] = useState<string | null>(null);
+  const hoveredTripIdRef = useRef<string | null>(null);
   const [mapSelectedTripId, setMapSelectedTripId] = useState<string | null>(null);
+
+  const handleCardHover = useCallback((tripId: string | null) => {
+    hoveredTripIdRef.current = tripId;
+    setHoveredTripId(tripId);
+  }, []);
+
+  useEffect(() => {
+    hoveredTripIdRef.current = null;
+  }, [queryKey]);
 
   if (prevQueryKey !== queryKey) {
     setPrevQueryKey(queryKey);
@@ -247,24 +257,36 @@ export function SearchResultsPage() {
     return () => window.removeEventListener(TRIP_PUBLISHED_EVENT, onPublished);
   }, []);
 
-  // The current query as URL input, so a view, tier or sort change keeps the rest.
-  const currentQuery = (): SearchQueryInput => ({
-    originId: urlOrigin || undefined,
-    originLabel: urlOriginName || undefined,
-    destId: urlDest || undefined,
-    destLabel: urlDestName || undefined,
-    date: urlDate,
-    view,
-    tier: tierFilter,
-    sort: sortBy,
-  });
   // Layout, tier and sort live in the URL (shareable, survive a reload). They
   // replace the history entry so Back leaves the search instead of undoing filters.
-  const replaceQuery = (patch: Partial<SearchQueryInput>) =>
-    router.replace(buildSearchUrl({ ...currentQuery(), ...patch }), { scroll: false });
-  const setViewMode = (nextView: SearchViewMode) => replaceQuery({ view: nextView });
-  const setTierFilter = (tier: SearchTier) => replaceQuery({ tier });
-  const setSortBy = (sort: SearchSort) => replaceQuery({ sort });
+  const replaceQuery = useCallback(
+    (patch: Partial<SearchQueryInput>) => {
+      const base: SearchQueryInput = {
+        originId: urlOrigin || undefined,
+        originLabel: urlOriginName || undefined,
+        destId: urlDest || undefined,
+        destLabel: urlDestName || undefined,
+        date: urlDate,
+        view,
+        tier: tierFilter,
+        sort: sortBy,
+      };
+      router.replace(buildSearchUrl({ ...base, ...patch }), { scroll: false });
+    },
+    [router, urlOrigin, urlOriginName, urlDest, urlDestName, urlDate, view, tierFilter, sortBy]
+  );
+  const setViewMode = useCallback(
+    (nextView: SearchViewMode) => replaceQuery({ view: nextView }),
+    [replaceQuery]
+  );
+  const setTierFilter = useCallback(
+    (tier: SearchTier) => replaceQuery({ tier }),
+    [replaceQuery]
+  );
+  const setSortBy = useCallback(
+    (sort: SearchSort) => replaceQuery({ sort }),
+    [replaceQuery]
+  );
 
   const resolveFieldCity = async (
     field: FieldValue,
@@ -409,6 +431,37 @@ export function SearchResultsPage() {
     [view, openTrip]
   );
 
+  const mapTopRightAction = useMemo(
+    () =>
+      view === "map" ? (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode("split")}
+            className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45 lg:inline-flex"
+          >
+            Split view
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
+          >
+            Show list ({visibleMatches.length})
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setViewMode("map")}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
+        >
+          Expand map ↗
+        </button>
+      ),
+    [view, visibleMatches.length, setViewMode]
+  );
+
   const renderResultsContent = (compact: boolean) => {
     if (!hasQuery) {
       return (
@@ -514,134 +567,91 @@ export function SearchResultsPage() {
               compact={compact}
               highlighted={hoveredTripId === m.id}
               onSelect={openTrip}
-              onHover={setHoveredTripId}
+              onHover={handleCardHover}
             />
           ))}
         </div>
       );
     }
 
+    const isDestinationOnly =
+      searchModeResp === "destination_only" || (!urlOrigin && Boolean(urlDest));
+
+    const tierSections = (
+      isDestinationOnly
+        ? [
+            {
+              id: "convergence",
+              label: destDisplay ? `Ending in ${destDisplay}` : "Destination Convergence",
+              dot: "bg-violet-400 shadow-[0_0_8px_#8B5CF6]",
+              heading: "text-highlight",
+              items: convergenceMatches,
+            },
+            {
+              id: "overlap",
+              label: destDisplay ? `Passing through ${destDisplay}` : "Overlapping Corridor",
+              dot: "bg-amber-400 shadow-[0_0_8px_#F59E0B]",
+              heading: "text-warning",
+              items: overlapMatches,
+            },
+          ]
+        : [
+            {
+              id: "exact",
+              label: "Tier 1 · Exact Route",
+              dot: "bg-emerald-400 shadow-[0_0_8px_#10B981]",
+              heading: "text-accent",
+              items: exactMatches,
+            },
+            {
+              id: "overlap",
+              label: "Tier 2 · Overlapping Corridor",
+              dot: "bg-amber-400 shadow-[0_0_8px_#F59E0B]",
+              heading: "text-warning",
+              items: overlapMatches,
+            },
+            {
+              id: "convergence",
+              label: "Tier 3 · Destination Convergence",
+              dot: "bg-violet-400 shadow-[0_0_8px_#8B5CF6]",
+              heading: "text-highlight",
+              items: convergenceMatches,
+            },
+          ]
+    ).filter((s) => s.items.length > 0);
+
     return (
       <div className="space-y-7">
-        {/* Tier 1: Exact */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-accent">
-                Tier 1 · Exact Route
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-fg-secondary">
-              {exactMatches.length} found
-            </span>
-          </div>
-          {exactMatches.length === 0 ? (
-            <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-line bg-canvas/60 p-4 sm:flex-row sm:items-center">
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-fg">
-                  No exact {originDisplay || "origin"} → {destDisplay || "destination"} route
-                  {urlDate ? ` on ${dateLabel}` : ""} yet
-                </p>
-                <p className="text-[11px] text-fg-muted">
-                  Viaco pulled{" "}
-                  <strong className="text-warning">{overlapMatches.length} overlapping</strong>{" "}
-                  &amp;{" "}
-                  <strong className="text-highlight">
-                    {convergenceMatches.length} destination
-                  </strong>{" "}
-                  matches below.
-                </p>
+        {tierSections.map((section, idx) => (
+          <section
+            key={section.id}
+            className={`space-y-3 ${idx > 0 ? "border-t border-tint/[0.06] pt-5" : ""}`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`h-2.5 w-2.5 rounded-full ${section.dot}`} />
+                <h2 className={`text-xs font-bold uppercase tracking-wider ${section.heading}`}>
+                  {section.label}
+                </h2>
               </div>
-              <button
-                type="button"
-                onClick={openHostPage}
-                className="shrink-0 cursor-pointer rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-accent-soft transition-colors hover:bg-emerald-500/25"
-              >
-                + Host this route
-              </button>
+              <span className="text-xs font-semibold text-fg-secondary">
+                {section.items.length} found
+              </span>
             </div>
-          ) : (
             <div className="space-y-3">
-              {exactMatches.map((m) => (
+              {section.items.map((m) => (
                 <SearchResultCard
                   key={m.id}
                   match={m}
                   compact={compact}
                   highlighted={hoveredTripId === m.id}
                   onSelect={openTrip}
-                  onHover={setHoveredTripId}
+                  onHover={handleCardHover}
                 />
               ))}
             </div>
-          )}
-        </section>
-
-        {/* Tier 2: Overlapping */}
-        <section className="space-y-3 border-t border-tint/[0.06] pt-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#F59E0B]" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-warning">
-                Tier 2 · Overlapping Corridor
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-fg-secondary">
-              {overlapMatches.length} found
-            </span>
-          </div>
-          {overlapMatches.length === 0 ? (
-            <p className="text-xs italic text-fg-subtle">
-              No multi-stop corridors overlapping this route right now.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {overlapMatches.map((m) => (
-                <SearchResultCard
-                  key={m.id}
-                  match={m}
-                  compact={compact}
-                  highlighted={hoveredTripId === m.id}
-                  onSelect={openTrip}
-                  onHover={setHoveredTripId}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Tier 3: Convergence */}
-        <section className="space-y-3 border-t border-tint/[0.06] pt-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_8px_#8B5CF6]" />
-              <h2 className="text-xs font-bold uppercase tracking-wider text-highlight">
-                Tier 3 · Destination Convergence
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-fg-secondary">
-              {convergenceMatches.length} found
-            </span>
-          </div>
-          {convergenceMatches.length === 0 ? (
-            <p className="text-xs italic text-fg-subtle">
-              No other travelers converging on {destDisplay || "this destination"} yet.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {convergenceMatches.map((m) => (
-                <SearchResultCard
-                  key={m.id}
-                  match={m}
-                  compact={compact}
-                  highlighted={hoveredTripId === m.id}
-                  onSelect={openTrip}
-                  onHover={setHoveredTripId}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+          </section>
+        ))}
       </div>
     );
   };
@@ -670,7 +680,11 @@ export function SearchResultsPage() {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
+    <div
+      className={`flex min-h-dvh flex-col bg-canvas ${
+        isViewportLocked ? "lg:h-dvh lg:overflow-hidden" : ""
+      }`}
+    >
       <SiteHeader centerSlot={headerSearchPill} />
 
       {/* Mobile compact search pill (below header on < md) */}
@@ -872,11 +886,11 @@ export function SearchResultsPage() {
       <main
         id="main"
         className={`flex flex-1 flex-col overflow-x-clip bg-canvas ${
-          isViewportLocked ? "lg:h-[calc(100dvh-4rem)] lg:overflow-hidden" : ""
+          isViewportLocked ? "lg:min-h-0 lg:overflow-hidden" : ""
         }`}
       >
         {/* Summary, Tier Filters, Sort & View Mode Bar */}
-        <div className="border-b border-tint/[0.08] bg-surface/50">
+        <div className="shrink-0 border-b border-tint/[0.08] bg-surface/50">
           <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
             {/* Left: Heading + Match count */}
             <div className="flex flex-wrap items-center gap-2.5">
@@ -914,7 +928,9 @@ export function SearchResultsPage() {
                       dot: "bg-violet-400",
                     },
                   ] as const
-                ).map((item) => {
+                )
+                  .filter((item) => item.id === "all" || item.count > 0 || tierFilter === item.id)
+                  .map((item) => {
                   const active = tierFilter === item.id;
                   return (
                     <button
@@ -1047,8 +1063,8 @@ export function SearchResultsPage() {
         <div className="flex w-full flex-1 flex-col lg:min-h-0 lg:flex-row lg:overflow-hidden">
           {/* Left: Scrollable results pane (hidden in Full Map mode) */}
           {view === "split" ? (
-            <div className="flex w-full flex-col lg:w-[48%] lg:min-w-[480px] lg:border-r lg:border-tint/[0.08] xl:w-[44%]">
-              <div className="flex-1 space-y-5 px-4 py-5 sm:px-6 lg:overflow-y-auto lg:px-8">
+            <div className="flex w-full flex-col lg:min-h-0 lg:w-[48%] lg:min-w-[480px] lg:border-r lg:border-tint/[0.08] xl:w-[44%]">
+              <div className="flex-1 space-y-5 px-4 py-5 sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:px-8">
                 {renderResultsContent(true)}
 
                 {nextCursor ? (
@@ -1066,7 +1082,7 @@ export function SearchResultsPage() {
               </div>
 
               {/* Sticky bottom Host CTA inside left pane */}
-              <div className="flex items-center justify-between gap-3 border-t border-tint/[0.07] bg-canvas/90 px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-t border-tint/[0.07] bg-canvas/90 px-4 py-3 sm:px-6 lg:px-8">
                 <span className="text-xs text-fg-muted">Don&apos;t see your exact timing?</span>
                 <button
                   type="button"
@@ -1090,38 +1106,11 @@ export function SearchResultsPage() {
             <div className="absolute inset-0">
               <SearchResultsMap
                 matches={visibleMatches}
-                highlightedTripId={hoveredTripId}
+                highlightedTripIdRef={hoveredTripIdRef}
                 selectedTripId={mapSelectedTripId}
                 onHoverTrip={setHoveredTripId}
                 onClickTrip={handleMapClickTrip}
-                topRightAction={
-                  view === "map" ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("split")}
-                        className="hidden cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45 lg:inline-flex"
-                      >
-                        Split view
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("list")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
-                      >
-                        Show list ({visibleMatches.length})
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("map")}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-tint/[0.12] bg-canvas/90 px-3 py-1.5 text-xs font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-emerald-500/45"
-                    >
-                      Expand map ↗
-                    </button>
-                  )
-                }
+                topRightAction={mapTopRightAction}
               />
             </div>
 
@@ -1181,6 +1170,8 @@ export function SearchResultsPage() {
           open
           selectedDate={selectedDate}
           routeContext={routeContext}
+          originId={mode === "destination" ? null : from.cityId}
+          destinationId={mode === "origin" ? null : to.cityId}
           anchorRef={calendarWrapRef}
           onSelectDate={setSelectedDate}
           onClose={() => setCalendarOpen(false)}

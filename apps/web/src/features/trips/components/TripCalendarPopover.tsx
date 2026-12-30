@@ -1,12 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { TRIP_PUBLISHED_EVENT, getSearchCalendar } from "../api";
 import { formatShortDate } from "../lib/tripDates";
+import type { CalendarDay, MatchType } from "../types";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const POPOVER_MAX_WIDTH = 390;
+const POPOVER_MAX_WIDTH = 420;
 const EDGE_GAP = 12;
 const HEADER_CLEARANCE = 72; // sticky SiteHeader (64px) + 8px breathing room
+
+const TIER_BADGE: Record<MatchType, { pill: string; dot: string; text: string }> = {
+  exact: {
+    pill: "border-emerald-500/35 bg-emerald-500/15 text-accent-soft",
+    dot: "bg-emerald-400",
+    text: "text-accent-soft",
+  },
+  overlap: {
+    pill: "border-amber-500/35 bg-amber-500/15 text-warning",
+    dot: "bg-amber-400",
+    text: "text-warning",
+  },
+  convergence: {
+    pill: "border-violet-500/35 bg-violet-500/15 text-highlight",
+    dot: "bg-violet-400",
+    text: "text-highlight",
+  },
+};
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -28,21 +48,25 @@ interface TripCalendarPopoverProps {
   open: boolean;
   selectedDate: string | null;
   routeContext: string;
+  originId?: string | null;
+  destinationId?: string | null;
   anchorRef?: RefObject<HTMLElement | null>;
   onSelectDate: (iso: string | null) => void;
   onClose: () => void;
 }
 
 /**
- * POC Google Flights-style "When" calendar popover.
- * Selecting a date matches that exact date; clearing searches all upcoming dates ("Any date").
- * Uses fixed positioning clamped inside the viewport so it is never clipped by hero bounds
- * or painted over by sections below.
+ * POC Google Flights-style "When" calendar popover backed by `search_day_counts`
+ * (`GET /v1/trips/calendar`). Shows live traveler counts per day and highlights
+ * the month's peak day. Uses fixed positioning clamped inside the viewport so it
+ * is never clipped by hero bounds or painted over by sections below.
  */
 export function TripCalendarPopover({
   open,
   selectedDate,
   routeContext,
+  originId = null,
+  destinationId = null,
   anchorRef,
   onSelectDate,
   onClose,
@@ -53,6 +77,11 @@ export function TripCalendarPopover({
   const [cursor, setCursor] = useState<{ year: number; month: number } | null>(null);
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [calendarData, setCalendarData] = useState<{
+    key: string;
+    daysByDate: Record<string, CalendarDay>;
+  }>({ key: "", daysByDate: {} });
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -70,6 +99,60 @@ export function TripCalendarPopover({
     return () => window.clearTimeout(timer);
   }, [open]);
 
+  // Refresh counts immediately when a trip is published or the tab regains focus.
+  useEffect(() => {
+    const refresh = () => setRefreshNonce((n) => n + 1);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener(TRIP_PUBLISHED_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener(TRIP_PUBLISHED_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  const monthFrom = cursor ? toIsoDate(cursor.year, cursor.month, 1) : "";
+  const monthDaysCount = cursor
+    ? new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate()
+    : 0;
+  const monthTo = cursor ? toIsoDate(cursor.year, cursor.month, monthDaysCount) : "";
+  const fetchKey = cursor
+    ? `${originId ?? ""}|${destinationId ?? ""}|${monthFrom}|${monthTo}#${refreshNonce}`
+    : "";
+
+  // Fetch live pre-aggregated counts for the visible month from `search_day_counts`.
+  useEffect(() => {
+    if (!open || !cursor || !fetchKey) return;
+
+    const controller = new AbortController();
+    getSearchCalendar(
+      {
+        origin: originId || undefined,
+        destination: destinationId || undefined,
+        from: monthFrom,
+        to: monthTo,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const map: Record<string, CalendarDay> = {};
+        for (const day of res.days) {
+          map[day.date] = day;
+        }
+        setCalendarData({ key: fetchKey, daysByDate: map });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setCalendarData({ key: fetchKey, daysByDate: {} });
+      });
+    return () => controller.abort();
+  }, [open, cursor, fetchKey, originId, destinationId, monthFrom, monthTo]);
+
   // Keep the popover cleanly inside the viewport on desktop and mobile.
   useEffect(() => {
     if (!open || !today || !cursor) return;
@@ -78,7 +161,7 @@ export function TripCalendarPopover({
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const width = Math.min(POPOVER_MAX_WIDTH, vw - EDGE_GAP * 2);
-      const popHeight = popoverRef.current?.offsetHeight ?? 440;
+      const popHeight = popoverRef.current?.offsetHeight ?? 480;
       const maxHeight = Math.max(280, vh - HEADER_CLEARANCE - EDGE_GAP);
 
       if (vw < 640 || !anchorRef?.current) {
@@ -115,7 +198,7 @@ export function TripCalendarPopover({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, today, cursor, anchorRef]);
+  }, [open, today, cursor, anchorRef, calendarData.key]);
 
   // Close on Escape and return focus to the trigger button.
   useEffect(() => {
@@ -134,6 +217,7 @@ export function TripCalendarPopover({
 
   const todayIso = today.iso;
   const isCurrentMonth = cursor.year === today.year && cursor.month === today.month;
+  const daysByDate = calendarData.key === fetchKey ? calendarData.daysByDate : {};
 
   const monthTitle = new Date(Date.UTC(cursor.year, cursor.month, 1)).toLocaleDateString(undefined, {
     month: "long",
@@ -142,7 +226,20 @@ export function TripCalendarPopover({
   });
 
   const firstWeekday = new Date(Date.UTC(cursor.year, cursor.month, 1)).getUTCDay();
-  const daysInMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate();
+  const daysInMonth = monthDaysCount;
+
+  // Find the upcoming day in this month with the highest live traveler count.
+  let maxTravelers = 0;
+  let peakIso: string | null = null;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = toIsoDate(cursor.year, cursor.month, d);
+    if (iso < todayIso) continue;
+    const count = daysByDate[iso]?.travelers ?? 0;
+    if (count > maxTravelers) {
+      maxTravelers = count;
+      peakIso = iso;
+    }
+  }
 
   const moveMonth = (delta: number) => {
     setCursor((prev) => {
@@ -157,6 +254,9 @@ export function TripCalendarPopover({
     anchorRef?.current?.querySelector("button")?.focus();
   };
 
+  const activeStripDate = hoveredDate ?? selectedDate;
+  const activeDay = activeStripDate ? daysByDate[activeStripDate] : undefined;
+
   return (
     <div
       ref={popoverRef}
@@ -169,7 +269,7 @@ export function TripCalendarPopover({
           ? { top: coords.top, left: coords.left, maxHeight: coords.maxHeight }
           : { opacity: 0, pointerEvents: "none" }
       }
-      className="fixed z-50 w-[calc(100vw-1.5rem)] max-w-[390px] overflow-y-auto rounded-2xl border border-tint/[0.12] bg-surface/95 p-4 text-fg-soft shadow-2xl shadow-black/75 backdrop-blur-2xl"
+      className="fixed z-50 w-[calc(100vw-1.5rem)] max-w-[420px] overflow-y-auto rounded-2xl border border-tint/[0.12] bg-surface/95 p-4 text-fg-soft shadow-2xl shadow-black/75 backdrop-blur-2xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-tint/[0.08] pb-3">
@@ -181,7 +281,7 @@ export function TripCalendarPopover({
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-fg-muted">
-            Pick an exact date or leave empty for any upcoming date
+            Numbers show live travelers moving on each date
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -222,7 +322,7 @@ export function TripCalendarPopover({
             <span className="h-2 w-2 rounded-full bg-violet-400" /> Destination
           </span>
         </div>
-        <span className="font-semibold text-accent-soft">Exact match</span>
+        <span className="font-semibold text-accent-soft">★ Peak day</span>
       </div>
 
       {/* Weekday header */}
@@ -235,7 +335,7 @@ export function TripCalendarPopover({
       {/* Days grid */}
       <div className="grid grid-cols-7 gap-1.5">
         {Array.from({ length: firstWeekday }).map((_, i) => (
-          <div key={`pad-${i}`} />
+          <div key={`pad-${i}`} className="h-12" />
         ))}
         {Array.from({ length: daysInMonth }).map((_, idx) => {
           const day = idx + 1;
@@ -243,6 +343,10 @@ export function TripCalendarPopover({
           const isPast = iso < todayIso;
           const isToday = iso === todayIso;
           const isSelected = iso === selectedDate;
+          const stats = !isPast ? daysByDate[iso] : undefined;
+          const travelers = stats?.travelers ?? 0;
+          const isPeak = iso === peakIso && maxTravelers > 0;
+          const badge = stats ? TIER_BADGE[stats.primary_tier] : null;
           const fullLabel = new Date(Date.UTC(cursor.year, cursor.month, day)).toLocaleDateString(undefined, {
             weekday: "long",
             month: "long",
@@ -250,12 +354,17 @@ export function TripCalendarPopover({
             year: "numeric",
             timeZone: "UTC",
           });
+          const ariaLabel =
+            travelers > 0
+              ? `${fullLabel}, ${travelers} ${travelers === 1 ? "traveler" : "travelers"}`
+              : fullLabel;
+
           return (
             <button
               key={iso}
               type="button"
               disabled={isPast}
-              aria-label={fullLabel}
+              aria-label={ariaLabel}
               aria-pressed={isSelected}
               onMouseEnter={() => !isPast && setHoveredDate(iso)}
               onMouseLeave={() => setHoveredDate(null)}
@@ -263,32 +372,60 @@ export function TripCalendarPopover({
                 onSelectDate(isSelected ? null : iso);
                 closeAndReturnFocus();
               }}
-              className={`flex h-9 cursor-pointer items-center justify-center rounded-xl border text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-25 ${
+              className={`relative flex h-12 cursor-pointer flex-col items-center justify-center rounded-xl border transition-all select-none disabled:cursor-not-allowed disabled:opacity-25 ${
                 isSelected
                   ? "border-emerald-400 bg-emerald-500/25 text-fg shadow-[0_0_12px_rgba(16,185,129,0.35)]"
-                  : isToday
-                    ? "border-emerald-500/50 bg-tint/[0.06] text-accent-soft hover:bg-emerald-500/15"
-                    : "border-tint/[0.06] bg-tint/[0.03] text-fg-soft hover:border-emerald-500/40 hover:bg-tint/[0.08]"
+                  : isPeak
+                    ? "border-emerald-500/40 bg-emerald-500/[0.08] text-fg hover:border-emerald-400"
+                    : isToday
+                      ? "border-emerald-500/50 bg-tint/[0.06] text-accent-soft hover:bg-emerald-500/15"
+                      : travelers > 0
+                        ? "border-tint/[0.08] bg-tint/[0.04] text-fg hover:border-tint/[0.2] hover:bg-tint/[0.09]"
+                        : "border-transparent bg-transparent text-fg-muted hover:bg-tint/[0.06] hover:text-fg"
               }`}
             >
-              {day}
+              {isPeak ? (
+                <span className="absolute -top-1.5 right-1 rounded bg-emerald-500 px-1 text-[8px] font-extrabold uppercase leading-tight tracking-tight text-[#04120c]">
+                  Peak
+                </span>
+              ) : null}
+              <span className="text-xs font-semibold leading-none">{day}</span>
+              {travelers > 0 && badge ? (
+                <span
+                  className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-1.5 py-[1px] text-[9px] font-bold leading-none ${badge.pill}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} aria-hidden />
+                  {travelers}
+                </span>
+              ) : null}
             </button>
           );
         })}
       </div>
 
       {/* Live hover strip */}
-      <div className="mt-3 flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-tint/[0.07] bg-canvas px-3 py-2 text-xs">
-        {hoveredDate ? (
-          <span className="text-fg-soft">
-            Match exact date <strong className="text-accent-soft">{formatShortDate(hoveredDate)}</strong>
-          </span>
-        ) : selectedDate ? (
-          <span className="text-fg-soft">
-            Selected: <strong className="text-accent-soft">{formatShortDate(selectedDate)}</strong> (exact match)
-          </span>
+      <div className="mt-3 flex min-h-[42px] items-center justify-between gap-2 rounded-xl border border-tint/[0.07] bg-canvas px-3 py-2 text-xs">
+        {activeStripDate ? (
+          activeDay && activeDay.travelers > 0 ? (
+            <>
+              <span className="min-w-0 truncate text-fg-soft">
+                <strong className={TIER_BADGE[activeDay.primary_tier].text}>
+                  {activeDay.travelers} {activeDay.travelers === 1 ? "traveler" : "travelers"}
+                </strong>{" "}
+                on <strong className="text-fg">{formatShortDate(activeStripDate)}</strong>
+              </span>
+              <span className="shrink-0 font-mono-num text-[11px] text-fg-muted">
+                {activeDay.seats} {activeDay.seats === 1 ? "seat" : "seats"} · {activeDay.trips}{" "}
+                {activeDay.trips === 1 ? "trip" : "trips"}
+              </span>
+            </>
+          ) : (
+            <span className="text-fg-muted">
+              No bookable trips on <strong className="text-fg-soft">{formatShortDate(activeStripDate)}</strong>
+            </span>
+          )
         ) : (
-          <span className="text-fg-muted">Any upcoming date will be matched.</span>
+          <span className="text-fg-muted">Hover any date to preview live travelers and open seats.</span>
         )}
       </div>
 
@@ -297,9 +434,9 @@ export function TripCalendarPopover({
         <div className="inline-flex items-center rounded-xl border border-tint/[0.07] bg-canvas p-1 text-[11px] font-semibold">
           <button
             type="button"
+            aria-pressed={!selectedDate}
             onClick={() => {
               onSelectDate(null);
-              closeAndReturnFocus();
             }}
             className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
               !selectedDate ? "bg-emerald-500/20 text-accent-soft" : "text-fg-muted hover:text-fg"
@@ -309,9 +446,9 @@ export function TripCalendarPopover({
           </button>
           <button
             type="button"
+            aria-pressed={Boolean(selectedDate)}
             onClick={() => {
               if (!selectedDate) onSelectDate(todayIso);
-              closeAndReturnFocus();
             }}
             className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
               selectedDate ? "bg-emerald-500/20 text-accent-soft" : "text-fg-muted hover:text-fg"

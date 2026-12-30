@@ -264,6 +264,8 @@ export function HomeHero({ destinations: _destinations }: HomeHeroProps) {
           open
           selectedDate={selectedDate}
           routeContext={routeContext}
+          originId={mode === "destination" ? null : from.cityId}
+          destinationId={mode === "origin" ? null : to.cityId}
           anchorRef={calendarWrapRef}
           onSelectDate={setSelectedDate}
           onClose={() => setCalendarOpen(false)}
