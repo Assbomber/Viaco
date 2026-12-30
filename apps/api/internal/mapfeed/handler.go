@@ -30,6 +30,7 @@ func NewHandler(store Store) *Handler {
 func (h *Handler) RegisterRoutes(g *echo.Group) {
 	g.GET("/routes", h.Routes)
 	g.GET("/legs", h.Legs)
+	g.GET("/multi-stop-trips", h.MultiStopTrips)
 }
 
 // windowDays reads the optional `days` query parameter (1-365, default 90).
@@ -81,6 +82,35 @@ func (h *Handler) Legs(c *echo.Context) error {
 	// Read on a click, right after the map refreshed: always current.
 	c.Response().Header().Set("Cache-Control", "no-cache")
 	return c.JSON(http.StatusOK, LegTrips{WindowDays: days, Trips: trips})
+}
+
+// MultiStopTrips lists the multi-stop trips that stop at `city` and depart in
+// the next `days` days, each with its whole route, so the map can draw them
+// when that city is picked.
+func (h *Handler) MultiStopTrips(c *echo.Context) error {
+	ctx := c.Request().Context()
+
+	errs := map[string]string{}
+	city := c.QueryParam("city")
+	if city == "" {
+		errs["city"] = "is required"
+	}
+	days, ok := windowDays(c)
+	if !ok {
+		errs["days"] = "must be between 1 and " + strconv.Itoa(maxWindowDays)
+	}
+	if len(errs) > 0 {
+		return httpx.ValidationFailed(c, errs)
+	}
+
+	trips, err := h.store.MultiStopTrips(ctx, city, h.today(), days)
+	if err != nil {
+		slog.ErrorContext(ctx, "map multi-stop trips", "err", err)
+		return httpx.Error(c, http.StatusInternalServerError, "failed to load multi-stop trips")
+	}
+	// Read when a city is picked, possibly right after a publish: always current.
+	c.Response().Header().Set("Cache-Control", "no-cache")
+	return c.JSON(http.StatusOK, MultiStopTrips{WindowDays: days, Trips: trips})
 }
 
 // Routes returns the corridors of trips departing in the next `days` days

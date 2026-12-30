@@ -1,7 +1,8 @@
 import { publishedRecently } from "@/features/trips/api";
+import type { CurrencyCode } from "@/features/trips/types";
 import { apiFetch } from "@/lib/api/client";
-import { getVolumeTier, haversineKm } from "../lib/geospatial";
-import type { CityHub, LngLat, RouteCorridor } from "../types";
+import { buildBundledCurve, getVolumeTier, haversineKm } from "../lib/geospatial";
+import type { CityHub, LngLat, MultiStopTrip, RouteCorridor } from "../types";
 import type { MapRoutesResponse } from "./types";
 
 export interface MapSnapshot {
@@ -84,4 +85,44 @@ export async function fetchLegTrips(fromCityId: string, toCityId: string, days: 
   const qs = new URLSearchParams({ from: fromCityId, to: toCityId, days: String(days) });
   const res = await apiFetch<{ data: LegTrip[] }>(`/v1/map/legs?${qs}`, { signal });
   return res.data;
+}
+
+interface ApiMultiStopTrip {
+  trip_id: string;
+  departure_date: string;
+  origin_name: string;
+  destination_name: string;
+  host_name: string;
+  seats_available: number;
+  currency: CurrencyCode;
+  cost_per_seat_minor: number;
+  stops: Array<{ city_id: string; name: string; latitude: number; longitude: number }>;
+}
+
+/**
+ * Multi-stop trips that stop at `cityId` and depart in the next `days` days,
+ * each with its whole route (`GET /v1/map/multi-stop-trips`).
+ */
+export async function fetchMultiStopTrips(cityId: string, days: number, signal?: AbortSignal): Promise<MultiStopTrip[]> {
+  const qs = new URLSearchParams({ city: cityId, days: String(days) });
+  const res = await apiFetch<{ data: ApiMultiStopTrip[] }>(`/v1/map/multi-stop-trips?${qs}`, { signal });
+  return res.data.map((t) => {
+    const stops = t.stops.map((s) => ({ cityId: s.city_id, name: s.name, coords: [s.longitude, s.latitude] as LngLat }));
+    // One polyline for the whole route, each leg curved like the other strands.
+    const path = stops.flatMap((stop, i) =>
+      i === 0 ? [] : buildBundledCurve({ start: stops[i - 1].coords, end: stop.coords, u: 0, spread: 0 }).slice(i === 1 ? 0 : 1)
+    );
+    return {
+      tripId: t.trip_id,
+      departureDate: t.departure_date,
+      originName: t.origin_name,
+      destinationName: t.destination_name,
+      hostName: t.host_name,
+      seatsAvailable: t.seats_available,
+      currency: t.currency,
+      costPerSeatMinor: t.cost_per_seat_minor,
+      stops,
+      path,
+    };
+  });
 }

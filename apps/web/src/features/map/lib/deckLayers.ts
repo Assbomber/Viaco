@@ -6,6 +6,7 @@ import type {
   HoverInfo,
   LngLat,
   MapPalette,
+  MultiStopTrip,
   RGB,
   RouteCorridor,
   StrandPath,
@@ -55,15 +56,23 @@ export interface BuildDeckLayersParams {
   hoveredRouteId: string | null;
   hoveredStrandId: string | null;
   strandPaths: StrandPath[];
+  /** Multi-stop trips through the picked city, drawn whole on top in the highlight colour. */
+  multiStopTrips: MultiStopTrip[];
+  multiStopColor: RGB;
+  hoveredTripId: string | null;
   dotPositions: DotRenderPoint[];
   ripples: ArrivalRipple[];
   hubs: CityHub[];
+  /** The picked city: marked with a pulsing ring so the search is visible at a glance. */
+  focusCity: LngLat | null;
   pulseFactor: number;
   onHoverRoute: (info: HoverInfo | null, routeId: string | null, strandId: string | null) => void;
   onHoverHub: (info: HoverInfo | null) => void;
   onClickHub: (hub: CityHub) => void;
   /** A strand was clicked: `tripIndex` is its 0-based line number within the corridor. */
   onClickRoute: (route: RouteCorridor, tripIndex: number) => void;
+  onHoverTrip: (info: HoverInfo | null) => void;
+  onClickTrip: (trip: MultiStopTrip) => void;
 }
 
 /**
@@ -79,14 +88,20 @@ export function buildDeckLayers({
   hoveredRouteId,
   hoveredStrandId,
   strandPaths,
+  multiStopTrips,
+  multiStopColor,
+  hoveredTripId,
   dotPositions,
   ripples,
   hubs,
+  focusCity,
   pulseFactor,
   onHoverRoute,
   onHoverHub,
   onClickHub,
   onClickRoute,
+  onHoverTrip,
+  onClickTrip,
 }: BuildDeckLayersParams): Layer[] {
   const layers: Layer[] = [];
 
@@ -149,6 +164,34 @@ export function buildDeckLayers({
       },
     })
   );
+
+  if (multiStopTrips.length > 0) {
+    layers.push(
+      new PathLayer<MultiStopTrip, InMap>({
+        beforeId,
+        id: "viaco-multi-stop-trips",
+        data: multiStopTrips,
+        pickable: true,
+        getPath: (d) => d.path,
+        getColor: (d) => [...multiStopColor, d.tripId === hoveredTripId ? 255 : 215],
+        // Same look as a single-trip strand, in the highlight colour.
+        getWidth: (d) => (d.tripId === hoveredTripId ? 3.2 : 2.2),
+        widthUnits: "pixels",
+        capRounded: true,
+        jointRounded: true,
+        billboard: true,
+        onHover: (info: PickingInfo<MultiStopTrip>) =>
+          onHoverTrip(info.object ? { kind: "trip", x: info.x, y: info.y, trip: info.object } : null),
+        onClick: (info: PickingInfo<MultiStopTrip>) => {
+          if (info.object) onClickTrip(info.object);
+        },
+        updateTriggers: {
+          getColor: [hoveredTripId, multiStopColor],
+          getWidth: [hoveredTripId],
+        },
+      })
+    );
+  }
 
   layers.push(
     new IconLayer<DotRenderPoint, InMap>({
@@ -220,6 +263,26 @@ export function buildDeckLayers({
       },
     })
   );
+
+  if (focusCity) {
+    layers.push(
+      new ScatterplotLayer<LngLat, InMap>({
+        beforeId,
+        id: "viaco-focus-city",
+        data: [focusCity],
+        getPosition: (d) => d,
+        radiusUnits: "pixels",
+        getRadius: 13 * pulseFactor,
+        stroked: true,
+        filled: true,
+        getFillColor: [...palette.halo, 45],
+        getLineColor: [...palette.node, 235],
+        lineWidthUnits: "pixels",
+        getLineWidth: 2.5,
+        updateTriggers: { getRadius: [pulseFactor] },
+      })
+    );
+  }
 
   return layers;
 }

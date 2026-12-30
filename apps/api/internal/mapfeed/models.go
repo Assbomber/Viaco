@@ -55,3 +55,31 @@ type LegTrips struct {
 	WindowDays int       `json:"window_days"`
 	Trips      []LegTrip `json:"data"`
 }
+
+// RouteStop is one stop of a trip's route, in order.
+type RouteStop struct {
+	CityID    string  `json:"city_id"`
+	Name      string  `json:"name"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+// MultiStopTrip is a published trip with at least one stop between its start
+// and end, with its whole route.
+type MultiStopTrip struct {
+	TripID           string      `json:"trip_id"`
+	DepartureDate    string      `json:"departure_date"` // YYYY-MM-DD
+	OriginName       string      `json:"origin_name"`
+	DestinationName  string      `json:"destination_name"`
+	HostName         string      `json:"host_name"`
+	SeatsAvailable   int         `json:"seats_available"`
+	Currency         string      `json:"currency"`
+	CostPerSeatMinor int64       `json:"cost_per_seat_minor"`
+	Stops            []RouteStop `json:"stops"`
+}
+
+// MultiStopTrips is the response of GET /v1/map/multi-stop-trips.
+type MultiStopTrips struct {
+	WindowDays int             `json:"window_days"`
+	Trips      []MultiStopTrip `json:"data"`
+}

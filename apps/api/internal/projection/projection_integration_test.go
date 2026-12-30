@@ -220,6 +220,60 @@ func TestIntegrationProjections(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("multi-stop trips through a city come with their whole route", func(t *testing.T) {
+		maps := mapfeed.NewPostgresStore(pool)
+		from := today().Time
+		day := trip.Date{Time: from.AddDate(0, 0, 7)}
+		multi := createTrip(t, ctx, store, hostID(t, ctx, pool, "host-a"), day, "pune", "delhi", "jaipur")
+		direct := createTrip(t, ctx, store, hostID(t, ctx, pool, "host-a"), day, "delhi", "goa")
+
+		find := func(city string) *mapfeed.MultiStopTrip {
+			t.Helper()
+			trips, err := maps.MultiStopTrips(ctx, city, from, 30)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got *mapfeed.MultiStopTrip
+			for i := range trips {
+				if trips[i].TripID == direct.ID {
+					t.Fatalf("%s: a direct trip is listed as multi-stop", city)
+				}
+				if trips[i].TripID == multi.ID {
+					got = &trips[i]
+				}
+			}
+			return got
+		}
+
+		// A stop on the way, and the final stop, both count.
+		for _, city := range []string{"delhi", "jaipur", "pune"} {
+			got := find(city)
+			if got == nil {
+				t.Fatalf("%s: the multi-stop trip is missing", city)
+			}
+			var ids []string
+			for _, s := range got.Stops {
+				ids = append(ids, s.CityID)
+			}
+			if !reflect.DeepEqual(ids, []string{"pune", "delhi", "jaipur"}) || got.OriginName != "Pune" || got.DestinationName != "Jaipur" {
+				t.Fatalf("%s: got stops %v (%s -> %s), want pune -> delhi -> jaipur", city, ids, got.OriginName, got.DestinationName)
+			}
+		}
+		if find("mumbai") != nil {
+			t.Fatal("mumbai: listed a trip that doesn't stop there")
+		}
+		// Outside the window: not listed.
+		trips, err := maps.MultiStopTrips(ctx, "delhi", from.AddDate(0, 0, 8), 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tr := range trips {
+			if tr.TripID == multi.ID {
+				t.Fatal("a trip departing before the window is listed")
+			}
+		}
+	})
 }
 
 // liveMap is the map query before the counter tables: it adds up trips directly.

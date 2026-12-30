@@ -7,11 +7,12 @@ import type {
   HoverInfo,
   LngLat,
   MapView,
+  MultiStopTrip,
   RouteCorridor,
   TierFilter,
   ZoomTier,
 } from "../types";
-import { fetchMapRoutes } from "../api/fetchMapRoutes";
+import { fetchMapRoutes, fetchMultiStopTrips } from "../api/fetchMapRoutes";
 import { BASE_REFERENCE_ZOOM, getZoomTier } from "../lib/geospatial";
 import type { MapDateWindow } from "../lib/mapUrl";
 import { MAP_VIEWS } from "../lib/views";
@@ -40,6 +41,10 @@ interface MapStoreState {
   focusCity: FocusCity | null;
   /** A click on one line (one trip) of a corridor, waiting to open that trip. */
   routeClick: RouteClick | null;
+  /** Multi-stop trips that stop at `focusCity`, drawn whole in the highlight colour. */
+  multiStopTrips: MultiStopTrip[];
+  /** A trip picked on the map (a multi-stop highlight), waiting to open. */
+  tripToOpen: { tripId: string; requestId: number } | null;
   feedStatus: FeedStatus;
   /** When the server built the current routes (ISO time), null before the first load. */
   feedUpdatedAt: string | null;
@@ -80,6 +85,9 @@ interface MapStoreState {
   /** Line `tripIndex` (0-based, in the map's line order) of `route` was clicked. */
   clickRoute: (route: RouteCorridor, tripIndex: number) => void;
   clearRouteClick: () => void;
+  setTripHover: (info: HoverInfo | null) => void;
+  openTrip: (tripId: string) => void;
+  clearTripToOpen: () => void;
 }
 
 export interface FocusCity {
@@ -95,11 +103,16 @@ export interface RouteClick {
   requestId: number;
 }
 
-/** The feed narrowed to one city: corridors that start or end there, and the cities they touch. */
-function focusFeed(allRoutes: RouteCorridor[], allHubs: CityHub[], focus: FocusCity | null) {
+/**
+ * The feed narrowed to one city: corridors that start or end there, and the
+ * cities they touch, plus every stop of the multi-stop trips through it (so
+ * their highlighted routes have named cities along them).
+ */
+function focusFeed(allRoutes: RouteCorridor[], allHubs: CityHub[], focus: FocusCity | null, multiStop: MultiStopTrip[] = []) {
   if (!focus) return { routes: allRoutes, hubs: allHubs };
   const routes = allRoutes.filter((r) => r.fromId === focus.id || r.toId === focus.id);
   const ids = new Set(routes.flatMap((r) => [r.fromId, r.toId]));
+  for (const trip of multiStop) for (const stop of trip.stops) ids.add(stop.cityId);
   return { routes, hubs: allHubs.filter((h) => ids.has(h.id)) };
 }
 
@@ -108,6 +121,67 @@ let capPulseTimeout: ReturnType<typeof setTimeout> | null = null;
 let cameraRequestCounter = 0;
 let routeClickCounter = 0;
 let feedAbort: AbortController | null = null;
+let multiStopAbort: AbortController | null = null;
+let openTripCounter = 0;
+
+/**
+ * Frames everything shown for the picked city: its routes and the whole
+ * multi-stop trips through it. Falls back to the city itself.
+ */
+function frameFocus(get: () => MapStoreState) {
+  const { focusCity, hubs, flyTo, zoomLevel } = get();
+  if (!focusCity) return;
+  const points = [focusCity.coords, ...hubs.map((h) => h.coords)];
+  if (points.length < 2) {
+    flyTo(focusCity.coords, Math.max(zoomLevel, 4.2));
+    return;
+  }
+  const lngs = points.map((p) => p[0]);
+  const lats = points.map((p) => p[1]);
+  cameraRequestCounter += 1;
+  useMapStore.setState({
+    cameraTarget: {
+      center: focusCity.coords,
+      zoom: zoomLevel,
+      bounds: [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      duration: 1050,
+      requestId: cameraRequestCounter,
+    },
+  });
+}
+
+/**
+ * (Re)loads the multi-stop trips of the picked city; clears them when none is picked.
+ * frame: also move the camera to show the result (only when a city was just picked, not on refreshes).
+ */
+async function loadMultiStopTrips(
+  get: () => MapStoreState,
+  set: (patch: Partial<MapStoreState>) => void,
+  options: { frame?: boolean } = {}
+) {
+  multiStopAbort?.abort();
+  const { focusCity, dateWindowDays } = get();
+  if (!focusCity) {
+    multiStopAbort = null;
+    set({ multiStopTrips: [] });
+    return;
+  }
+  const controller = new AbortController();
+  multiStopAbort = controller;
+  try {
+    const trips = await fetchMultiStopTrips(focusCity.id, dateWindowDays, controller.signal);
+    if (controller.signal.aborted) return;
+    const { allRoutes, allHubs } = get();
+    set({ multiStopTrips: trips, ...focusFeed(allRoutes, allHubs, focusCity, trips) });
+    if (options.frame) frameFocus(get);
+  } catch (err) {
+    // The highlight is extra: on failure the city's routes still show.
+    if (!controller.signal.aborted) console.warn("[map] failed to load multi-stop trips", err);
+  }
+}
 
 export const useMapStore = create<MapStoreState>((set, get) => ({
   view: "regional",
@@ -123,6 +197,8 @@ export const useMapStore = create<MapStoreState>((set, get) => ({
   allRoutes: [],
   focusCity: null,
   routeClick: null,
+  multiStopTrips: [],
+  tripToOpen: null,
   feedStatus: "loading",
   feedUpdatedAt: null,
 
@@ -151,13 +227,17 @@ export const useMapStore = create<MapStoreState>((set, get) => ({
     try {
       const snapshot = await fetchMapRoutes(get().dateWindowDays, controller.signal, options?.fresh);
       if (controller.signal.aborted) return;
+      const firstLoad = get().feedUpdatedAt === null;
       set({
         allHubs: snapshot.hubs,
         allRoutes: snapshot.routes,
-        ...focusFeed(snapshot.routes, snapshot.hubs, get().focusCity),
+        ...focusFeed(snapshot.routes, snapshot.hubs, get().focusCity, get().multiStopTrips),
         feedStatus: "ready",
         feedUpdatedAt: snapshot.generatedAt,
       });
+      // Same refresh for the picked city's multi-stop trips (new window or new trips).
+      // On the first load (a ?city= link), also frame what the city shows now.
+      if (get().focusCity) void loadMultiStopTrips(get, set, { frame: firstLoad });
     } catch (err) {
       if (controller.signal.aborted) return;
       // Keep the last good routes on screen; the status tells the UI to say so.
@@ -221,8 +301,18 @@ export const useMapStore = create<MapStoreState>((set, get) => ({
 
   setFocusCity: (focusCity) => {
     const { allRoutes, allHubs } = get();
-    set({ focusCity, ...focusFeed(allRoutes, allHubs, focusCity), hoverInfo: null, hoveredRouteId: null, hoveredStrandId: null });
-    if (focusCity) get().flyTo(focusCity.coords, Math.max(get().zoomLevel, 4.2));
+    // The previous city's multi-stop trips go at once; the new city's load next.
+    set({
+      focusCity,
+      ...focusFeed(allRoutes, allHubs, focusCity),
+      multiStopTrips: [],
+      hoverInfo: null,
+      hoveredRouteId: null,
+      hoveredStrandId: null,
+    });
+    // Frame the city's routes now, and again once its multi-stop trips are in.
+    if (focusCity) frameFocus(get);
+    void loadMultiStopTrips(get, set, { frame: true });
   },
 
   clickRoute: (route, tripIndex) => {
@@ -230,4 +320,10 @@ export const useMapStore = create<MapStoreState>((set, get) => ({
     set({ routeClick: { route, tripIndex, requestId: routeClickCounter } });
   },
   clearRouteClick: () => set({ routeClick: null }),
+  setTripHover: (hoverInfo) => set({ hoverInfo, hoveredRouteId: null, hoveredStrandId: null }),
+  openTrip: (tripId) => {
+    openTripCounter += 1;
+    set({ tripToOpen: { tripId, requestId: openTripCounter } });
+  },
+  clearTripToOpen: () => set({ tripToOpen: null }),
 }));

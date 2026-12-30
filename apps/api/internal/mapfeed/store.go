@@ -19,10 +19,17 @@ type Store interface {
 	// LegTrips lists the published trips travelling fromCity -> toCity as one
 	// leg and departing in [from, from+days), in the map's line order.
 	LegTrips(ctx context.Context, fromCity, toCity string, from time.Time, days int) ([]LegTrip, error)
+	// MultiStopTrips lists the published multi-stop trips (at least one stop
+	// between start and end) that stop at city and depart in [from, from+days),
+	// each with its whole route.
+	MultiStopTrips(ctx context.Context, city string, from time.Time, days int) ([]MultiStopTrip, error)
 }
 
 // maxLegTrips bounds GET /v1/map/legs; a line on the map is never denser.
 const maxLegTrips = 100
+
+// maxMultiStopTrips bounds GET /v1/map/multi-stop-trips.
+const maxMultiStopTrips = 100
 
 // PostgresStore implements Store backed by PostgreSQL.
 type PostgresStore struct {
@@ -177,6 +184,64 @@ func (s *PostgresStore) LegTrips(ctx context.Context, fromCity, toCity string, f
 	})
 	if err != nil {
 		return nil, fmt.Errorf("scan leg trips: %w", err)
+	}
+	return trips, nil
+}
+
+// MultiStopTrips returns the multi-stop trips that stop at city, soonest
+// departure first, each with its stops in route order. A trip counts when it
+// departs in the window, the same rule as Corridors.
+func (s *PostgresStore) MultiStopTrips(ctx context.Context, city string, from time.Time, days int) ([]MultiStopTrip, error) {
+	rows, err := s.pool.Query(ctx, `
+		WITH picked AS (
+			SELECT t.id, t.departure_date
+			FROM trips t
+			WHERE t.status = 'published'
+			  AND t.departure_date >= $2::date AND t.departure_date < $2::date + $3::int
+			  -- stops at the city: leaves it or arrives there (idx_trip_stops_city_*)
+			  AND EXISTS (
+				SELECT 1 FROM trip_stops s
+				WHERE s.trip_id = t.id AND s.city_id = $1
+				  AND (s.departure_date >= $2::date OR s.arrival_date >= $2::date))
+			  -- multi-stop: a third stop exists (positions start at 0)
+			  AND EXISTS (SELECT 1 FROM trip_stops x WHERE x.trip_id = t.id AND x.position = 2)
+			ORDER BY t.departure_date, t.id
+			LIMIT $4
+		)
+		SELECT t.id, to_char(t.departure_date, 'YYYY-MM-DD'), o.name, d.name, u.name,
+		       t.open_seats - t.seats_filled, t.currency, t.cost_per_seat_minor,
+		       c.id, c.name, c.latitude, c.longitude
+		FROM picked p
+		JOIN trips t ON t.id = p.id
+		JOIN cities o ON o.id = t.origin_city_id
+		JOIN cities d ON d.id = t.destination_city_id
+		JOIN users u ON u.id = t.host_id
+		JOIN trip_stops st ON st.trip_id = t.id
+		JOIN cities c ON c.id = st.city_id
+		ORDER BY p.departure_date, t.id, st.position`, city, from, days, maxMultiStopTrips)
+	if err != nil {
+		return nil, fmt.Errorf("list multi-stop trips: %w", err)
+	}
+	defer rows.Close()
+
+	trips := []MultiStopTrip{}
+	for rows.Next() {
+		var t MultiStopTrip
+		var stop RouteStop
+		if err := rows.Scan(&t.TripID, &t.DepartureDate, &t.OriginName, &t.DestinationName, &t.HostName,
+			&t.SeatsAvailable, &t.Currency, &t.CostPerSeatMinor,
+			&stop.CityID, &stop.Name, &stop.Latitude, &stop.Longitude); err != nil {
+			return nil, fmt.Errorf("scan multi-stop trips: %w", err)
+		}
+		// Rows come grouped by trip: start a new trip when the id changes.
+		if n := len(trips); n == 0 || trips[n-1].TripID != t.TripID {
+			trips = append(trips, t)
+		}
+		last := &trips[len(trips)-1]
+		last.Stops = append(last.Stops, stop)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read multi-stop trips: %w", err)
 	}
 	return trips, nil
 }
