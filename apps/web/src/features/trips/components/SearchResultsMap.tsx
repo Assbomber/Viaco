@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapboxOverlay } from "@deck.gl/mapbox";
@@ -91,7 +91,9 @@ interface HoverState {
 
 interface SearchResultsMapProps {
   matches: TripMatch[];
-  highlightedTripId: string | null;
+  highlightedTripId?: string | null;
+  /** Optional ref for hover highlighting so card hover doesn't re-render the map. */
+  highlightedTripIdRef?: RefObject<string | null>;
   selectedTripId: string | null;
   onHoverTrip: (tripId: string | null) => void;
   onClickTrip: (tripId: string) => void;
@@ -99,9 +101,10 @@ interface SearchResultsMapProps {
   topRightAction?: React.ReactNode;
 }
 
-export function SearchResultsMap({
+export const SearchResultsMap = memo(function SearchResultsMap({
   matches,
-  highlightedTripId,
+  highlightedTripId = null,
+  highlightedTripIdRef,
   selectedTripId,
   onHoverTrip,
   onClickTrip,
@@ -125,14 +128,32 @@ export function SearchResultsMap({
   const hubsRef = useRef<CityHub[]>([]);
   const tripStopIdsRef = useRef<Map<string, Set<string>>>(new Map());
   const focusIdRef = useRef<string | null>(null);
+  const externalHighlightRef = useRef<RefObject<string | null> | undefined>(highlightedTripIdRef);
+  const mapHoverTripIdRef = useRef<string | null>(null);
+  const selectedTripIdRef = useRef<string | null>(selectedTripId);
   const mapThemeRef = useRef(mapTheme);
   const reducedMotionRef = useRef(reducedMotion);
   const onHoverTripRef = useRef(onHoverTrip);
   const onClickTripRef = useRef(onClickTrip);
+  const matchSignature = useMemo(() => matches.map((m) => m.id).join(","), [matches]);
+  const matchSignatureRef = useRef(matchSignature);
+  const appliedMatchSigRef = useRef<string | null>(null);
 
   useEffect(() => {
-    focusIdRef.current = highlightedTripId ?? selectedTripId;
-  }, [highlightedTripId, selectedTripId]);
+    focusIdRef.current = highlightedTripId;
+  }, [highlightedTripId]);
+
+  useEffect(() => {
+    externalHighlightRef.current = highlightedTripIdRef;
+  }, [highlightedTripIdRef]);
+
+  useEffect(() => {
+    selectedTripIdRef.current = selectedTripId;
+  }, [selectedTripId]);
+
+  useEffect(() => {
+    matchSignatureRef.current = matchSignature;
+  }, [matchSignature]);
 
   useEffect(() => {
     mapThemeRef.current = mapTheme;
@@ -306,6 +327,7 @@ export function SearchResultsMap({
       addHubLabels(map, theme.hubLabel);
       beforeIdRef.current = routesBeforeLayerId(map);
       mapLoadedRef.current = true;
+      appliedMatchSigRef.current = matchSignatureRef.current;
 
       setHubLabels(map, hubsRef.current, true);
       hidePlaceNames(
@@ -335,7 +357,11 @@ export function SearchResultsMap({
     const tick = (now: number) => {
       const elapsedSec = (now - startMs) * 0.001;
       const reduceMotion = reducedMotionRef.current;
-      const focusId = focusIdRef.current;
+      const focusId =
+        externalHighlightRef.current?.current ??
+        focusIdRef.current ??
+        mapHoverTripIdRef.current ??
+        selectedTripIdRef.current;
       const beforeId = beforeIdRef.current;
       const theme = mapThemeRef.current;
       const currentLegs = legsRef.current;
@@ -426,9 +452,11 @@ export function SearchResultsMap({
               const leg = info.object as TripLegPath | undefined;
               map.getCanvas().style.cursor = leg ? "pointer" : "";
               if (leg) {
+                mapHoverTripIdRef.current = leg.tripId;
                 onHoverTripRef.current(leg.tripId);
                 setHoverInfo({ tripId: leg.tripId, x: info.x, y: info.y });
               } else {
+                mapHoverTripIdRef.current = null;
                 onHoverTripRef.current(null);
                 setHoverInfo(null);
               }
@@ -586,11 +614,12 @@ export function SearchResultsMap({
     };
   }, []);
 
-  // Update hub labels and re-fit bounds when the set of matches changes.
-  const matchSignature = useMemo(() => matches.map((m) => m.id).join(","), [matches]);
+  // Update hub labels and re-fit bounds only when the set of match IDs actually changes.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current) return;
+    if (appliedMatchSigRef.current === matchSignature) return;
+    appliedMatchSigRef.current = matchSignature;
     setHubLabels(map, hubs, true);
     hidePlaceNames(
       map,
@@ -698,4 +727,4 @@ export function SearchResultsMap({
       ) : null}
     </div>
   );
-}
+});

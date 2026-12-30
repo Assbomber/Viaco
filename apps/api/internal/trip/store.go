@@ -16,6 +16,7 @@ import (
 type Store interface {
 	SearchCities(ctx context.Context, key string, limit int) ([]City, error)
 	SearchTrips(ctx context.Context, f SearchFilter) (SearchResult, error)
+	SearchCalendar(ctx context.Context, f CalendarFilter) ([]CalendarDay, error)
 	CreateTrip(ctx context.Context, hostID string, in CreateTripInput) (Trip, error)
 	GetTrip(ctx context.Context, id string) (Trip, error)
 	ListTrips(ctx context.Context, f ListFilter) ([]Trip, error)

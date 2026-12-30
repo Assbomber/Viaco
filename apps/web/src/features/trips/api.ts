@@ -3,6 +3,8 @@ import type {
   City,
   CreateTripRequest,
   PresignedUpload,
+  SearchCalendarParams,
+  SearchCalendarResponse,
   SearchTripsParams,
   SearchTripsResponse,
   Trip,
@@ -56,6 +58,20 @@ export async function searchTrips(
   if (params.limit) qs.set("limit", String(params.limit));
   if (params.cursor) qs.set("cursor", params.cursor);
   return apiFetch<SearchTripsResponse>(`/v1/trips/search?${qs}`, { signal });
+}
+
+/** Pre-aggregated per-day bookable trip, traveler, and seat counts (`GET /v1/trips/calendar`). */
+export async function getSearchCalendar(
+  params: SearchCalendarParams,
+  signal?: AbortSignal
+): Promise<SearchCalendarResponse> {
+  const qs = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.origin) qs.set("origin", params.origin);
+  if (params.destination) qs.set("destination", params.destination);
+  return apiFetch<SearchCalendarResponse>(`/v1/trips/calendar?${qs}`, {
+    signal,
+    cache: "no-store",
+  });
 }
 
 /** Fetches one trip with its itinerary (`GET /v1/trips/:id`). */

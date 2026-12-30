@@ -17,7 +17,7 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ centerSlot }: SiteHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-tint/[0.06] bg-canvas/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 h-16 shrink-0 border-b border-tint/[0.06] bg-canvas/85 backdrop-blur-xl">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-emerald-500 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950"

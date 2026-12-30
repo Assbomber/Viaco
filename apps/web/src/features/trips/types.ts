@@ -100,6 +100,44 @@ export interface SearchTripsResponse {
   next_cursor?: string;
 }
 
+export type CalendarScope = "all" | "from" | "to" | "both";
+
+export interface CalendarTierCount {
+  trips: number;
+  travelers: number;
+  seats: number;
+}
+
+export interface CalendarDay {
+  /** YYYY-MM-DD */
+  date: string;
+  trips: number;
+  travelers: number;
+  seats: number;
+  primary_tier: MatchType;
+  tiers: {
+    exact: CalendarTierCount;
+    overlap: CalendarTierCount;
+    convergence: CalendarTierCount;
+  };
+}
+
+export interface SearchCalendarParams {
+  origin?: string;
+  destination?: string;
+  /** YYYY-MM-DD */
+  from: string;
+  /** YYYY-MM-DD */
+  to: string;
+}
+
+export interface SearchCalendarResponse {
+  from: string;
+  to: string;
+  scope: CalendarScope;
+  days: CalendarDay[];
+}
+
 export interface Trip {
   id: string;
   host: { id: string; name: string; avatar_url: string };
