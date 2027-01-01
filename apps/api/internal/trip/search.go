@@ -300,7 +300,7 @@ func (s *PostgresStore) SearchTrips(ctx context.Context, f SearchFilter) (Search
 		if err := rows.Scan(
 			&rowTotal, &priority, &joinPos, &alightPos,
 			&t.ID, &t.DepartureDate.Time, &t.EndDate.Time, &t.OpenSeats, &t.SeatsFilled, &t.Currency, &t.CostPerSeatMinor,
-			&t.Summary, &t.CoverImageKey, &t.Status, &t.PublishedAt, &t.CreatedAt, &t.UpdatedAt,
+			&t.Summary, &t.CoverImageKey, &t.Status, &t.PublishedAt, &t.CreatedAt, &t.UpdatedAt, &t.ClosesAt,
 			&t.Host.ID, &t.Host.Name, &t.Host.AvatarURL,
 			&t.Origin.ID, &t.Origin.Name, &t.Origin.Region, &t.Origin.CountryCode, &t.Origin.Latitude, &t.Origin.Longitude,
 			&t.Destination.ID, &t.Destination.Name, &t.Destination.Region, &t.Destination.CountryCode,

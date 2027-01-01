@@ -8,9 +8,10 @@ import type {
   SearchTripsParams,
   SearchTripsResponse,
   Trip,
+  UpdateTripRequest,
 } from "./types";
 
-/** Fired on `window` after a trip is published, so open maps and search views can refresh. */
+/** Fired on `window` after a trip is published or changed, so open maps and search views can refresh. */
 export const TRIP_PUBLISHED_EVENT = "viaco:trip-published";
 
 const PUBLISHED_AT_KEY = "viaco:published-at";
@@ -30,7 +31,7 @@ export function publishedRecently(): boolean {
   }
 }
 
-function notePublished(trip: Trip): void {
+function noteTripsChanged(trip: Trip): void {
   try {
     sessionStorage.setItem(PUBLISHED_AT_KEY, String(Date.now()));
   } catch {
@@ -81,15 +82,32 @@ export async function getTrip(id: string, signal?: AbortSignal): Promise<Trip> {
 
 /** Publishes a trip for the signed-in user (`POST /v1/trips`). */
 export async function createTrip(body: CreateTripRequest): Promise<Trip> {
-  const trip = await apiFetch<Trip>("/v1/trips", {
-    method: "POST",
+  const trip = await sendTrip("POST", "/v1/trips", body);
+  noteTripsChanged(trip);
+  return trip;
+}
+
+/** Edits one of the signed-in user's open trips (`PUT /v1/trips/:id`). */
+export async function updateTrip(id: string, body: UpdateTripRequest): Promise<Trip> {
+  const trip = await sendTrip("PUT", `/v1/trips/${encodeURIComponent(id)}`, body);
+  noteTripsChanged(trip);
+  return trip;
+}
+
+/** Cancels the signed-in host's trip for good (`DELETE /v1/trips/:id`). */
+export async function cancelTrip(trip: Trip): Promise<void> {
+  await apiFetch<void>(`/v1/trips/${encodeURIComponent(trip.id)}`, { method: "DELETE", credentials: "include", timeoutMs: 10_000 });
+  noteTripsChanged(trip);
+}
+
+function sendTrip(method: "POST" | "PUT", path: string, body: CreateTripRequest): Promise<Trip> {
+  return apiFetch<Trip>(path, {
+    method,
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     timeoutMs: 10_000,
   });
-  notePublished(trip);
-  return trip;
 }
 
 /** Uploads a trip cover image; returns the key to send as cover_image_key. */

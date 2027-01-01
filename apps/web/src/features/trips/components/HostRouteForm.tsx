@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { AutoGrowTextarea } from "@/components/ui/AutoGrowTextarea";
 import { refreshHomeAfterPublish } from "@/features/home/api/refreshHome";
 import { ApiError } from "@/lib/api/client";
-import { createTrip, uploadTripCover } from "../api";
+import { createTrip, updateTrip, uploadTripCover } from "../api";
 import { DEFAULT_ADJUST, ImageError, loadCoverSource, renderCover, type CoverAdjust, type CoverSource } from "../lib/image";
 import { CURRENCIES, currencySymbol, formatMinorUnits, minorUnitDigits, toMinorUnits } from "../lib/money";
 import { addDays, alignStopDates, formatShortDate, minDuration, nextStopDates } from "../lib/tripDates";
+import { editableStops, hasDeparted } from "../lib/tripEdit";
 import { TRIP_RULES } from "../lib/tripRules";
-import type { City, CreateTripRequest, CurrencyCode } from "../types";
+import type { City, CreateTripRequest, CurrencyCode, Trip } from "../types";
 import { CityPicker } from "./CityPicker";
 import { CoverImageField, FramedCover, type CoverState } from "./CoverImageField";
 import {
@@ -62,6 +63,19 @@ const EMPTY_FORM: FormState = {
   summary: "",
 };
 
+/** The form filled with an existing trip. */
+function formFor(trip: Trip): FormState {
+  return {
+    origin: trip.origin,
+    date: trip.departure_date,
+    duration: String(trip.duration_days),
+    seats: String(trip.open_seats),
+    currency: trip.currency,
+    cost: String(trip.cost_per_seat_minor / 10 ** minorUnitDigits(trip.currency)),
+    summary: trip.summary,
+  };
+}
+
 /**
  * Field errors keyed by API field name; itinerary rows use `row:<id>.title`
  * and destination rows `dest:<id>.city_id` / `dest:<id>.arrival_date`.
@@ -93,36 +107,49 @@ function capitalize(message: string): string {
 const sameAdjust = (a: CoverAdjust, b: CoverAdjust) => a.fit === b.fit && a.zoom === b.zoom && a.x === b.x && a.y === b.y;
 
 interface HostRouteFormProps {
+  /** The trip to edit; without it the form publishes a new one. */
+  trip?: Trip;
   /** The session expired while the form was open. */
   onUnauthorized: () => void;
   /**
-   * The trip is live and its page is opening. Called inside the navigation's
-   * transition, so the page can swap in a blank form without a flash.
+   * The trip is saved and its page is opening. Called inside the navigation's
+   * transition, so the page can swap in a fresh form without a flash.
    */
   onPublished: () => void;
 }
 
 /**
- * "Host a Live Route" form (the /host page): publishes a trip with
- * `POST /v1/trips`, then opens the new trip's page. Laid out as the prototype.
+ * "Host a Live Route" form: publishes a trip with `POST /v1/trips` (/host), or
+ * saves an existing one with `PUT /v1/trips/:id` (/trips/:id/edit), then opens
+ * the trip's page. Laid out as the prototype.
  */
-export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProps) {
+export function HostRouteForm({ trip: editing, onUnauthorized, onPublished }: HostRouteFormProps) {
   const router = useRouter();
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
+  // Once a trip is under way, its departure, price, seats and past stops are fixed.
+  const departed = editing ? hasDeparted(editing) : false;
+  const minSeats = Math.max(MIN_SEATS, editing?.seats_filled ?? 0);
 
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  // Row ids feed the inputs' DOM ids, so the first row has a fixed id that
-  // matches between the server render and hydration. Later rows are added only
+  const [form, setForm] = useState<FormState>(() => (editing ? formFor(editing) : EMPTY_FORM));
+  // Row ids feed the inputs' DOM ids, so the first rows have fixed ids that
+  // match between the server render and hydration. Later rows are added only
   // from event handlers, so they take ids from a per-instance counter.
-  const [rows, setRows] = useState<ItineraryRow[]>(() => [blankRow(0)]);
-  const nextRowId = useRef(1);
+  const [rows, setRows] = useState<ItineraryRow[]>(() =>
+    editing?.itinerary?.length
+      ? editing.itinerary.map((item, i) => ({ id: i, title: item.title, description: item.description }))
+      : [blankRow(0)],
+  );
+  const nextRowId = useRef(rows.length);
   const newRow = () => blankRow(nextRowId.current++);
   // Same rule for destination rows.
-  const [destRows, setDestRows] = useState<DestinationRow[]>(() => [blankDestination(0)]);
-  const nextDestId = useRef(1);
+  const [destRows, setDestRows] = useState<DestinationRow[]>(() =>
+    editing ? editableStops(editing).map((stop, i) => ({ id: i, ...stop })) : [blankDestination(0)],
+  );
+  const nextDestId = useRef(destRows.length);
   // Duration follows the arrival at the final destination until the host types their own.
-  const [durationTouched, setDurationTouched] = useState(false);
+  const [durationTouched, setDurationTouched] = useState(Boolean(editing));
+  const [keepCover, setKeepCover] = useState(Boolean(editing?.cover_image_url));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -178,7 +205,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
   };
 
   const seats = Number(form.seats);
-  const seatsValid = Number.isInteger(seats) && seats >= MIN_SEATS && seats <= MAX_SEATS;
+  const seatsValid = Number.isInteger(seats) && seats >= minSeats && seats <= MAX_SEATS;
   const costMinor = toMinorUnits(form.cost, form.currency);
   const totalMinor = seatsValid && costMinor !== null ? costMinor * (seats + 1) : null;
 
@@ -312,7 +339,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
     const errs: FieldErrors = {};
     if (!form.origin) errs.origin_city_id = "Choose where you're leaving from";
     if (!form.date) errs.departure_date = "Pick a departure date";
-    else if (form.date < localDate(0)) errs.departure_date = "Must not be in the past";
+    else if (!departed && form.date < localDate(0)) errs.departure_date = "Must not be in the past";
     else if (form.date > localDate(MAX_DAYS_OUT)) errs.departure_date = `Must be within ${MAX_DAYS_OUT} days`;
 
     const seen = new Set([form.origin?.id]);
@@ -347,7 +374,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
     else if (shortestDuration !== null && shortestDuration <= MAX_DURATION && duration < shortestDuration)
       errs.duration_days = `At least ${shortestDuration} days to cover your arrival at the final destination`;
 
-    if (!seatsValid) errs.open_seats = `Between ${MIN_SEATS} and ${MAX_SEATS}`;
+    if (!seatsValid) errs.open_seats = `Between ${minSeats} and ${MAX_SEATS}`;
     if (costMinor === null || costMinor < 10 ** minorUnitDigits(form.currency))
       errs.cost_per_seat_minor = `Enter a cost per seat of at least ${currencySymbol(form.currency)}1`;
     if (!form.summary.trim()) errs.summary = "Add a short summary of the trip";
@@ -371,7 +398,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
       return key;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setFormError("Your session has expired. Log in again to publish; your draft is kept.");
+        setFormError("Your session has expired. Log in again to continue; your draft is kept.");
         onUnauthorized();
         return null;
       }
@@ -429,21 +456,23 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
 
     setPhase("publishing");
     try {
-      const trip = await createTrip(body);
-      // The homepage must show the new trip on the next visit, not cached data.
+      const trip = editing
+        ? await updateTrip(editing.id, { ...body, keep_cover_image: keepCover && cover.status !== "ready" })
+        : await createTrip(body);
+      // The homepage must show the change on the next visit, not cached data.
       await refreshHomeAfterPublish().catch(() => undefined);
-      // Stay busy while the trip page loads, so Publish can't be pressed twice.
+      // Stay busy while the trip page loads, so the button can't be pressed twice.
       // Next.js keeps visited pages alive in the background (React Activity), so
-      // the page swaps in a blank form in the same transition: coming back to
-      // /host starts a new route instead of showing this one still publishing.
+      // the page swaps in a fresh form in the same transition: coming back starts
+      // over instead of showing this one still busy.
       startTransition(() => {
-        router.push(`/trips/${trip.id}?published=1`);
+        router.push(editing ? `/trips/${trip.id}` : `/trips/${trip.id}?published=1`);
         onPublished();
       });
       return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setFormError("Your session has expired. Log in again to publish; your draft is kept.");
+        setFormError("Your session has expired. Log in again to continue; your draft is kept.");
         onUnauthorized();
       } else if (err instanceof ApiError && err.status === 422) {
         const mapped: FieldErrors = {};
@@ -458,11 +487,13 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
           else mapped[key] = capitalize(message);
         }
         setErrors(mapped);
-        setFormError("Some details need fixing before this route can go live.");
+        setFormError("Some details need fixing before this route can be saved.");
+      } else if (err instanceof ApiError && err.status === 409) {
+        setFormError(err.message);
       } else if (err instanceof ApiError && err.status === 0) {
         setFormError("Couldn't reach Viaco. Check your connection and try again.");
       } else {
-        setFormError("Something went wrong publishing your route. Please try again.");
+        setFormError("Something went wrong saving your route. Please try again.");
       }
       revealProblem();
     }
@@ -499,7 +530,16 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
 
   const submitDisabled = busy || cover.status === "loading";
   const submitLabel =
-    phase === "uploading" && cover.status === "ready" ? "Uploading photo…" : busy ? "Publishing…" : "Publish Live on Radar";
+    phase === "uploading" && cover.status === "ready"
+      ? "Uploading photo…"
+      : busy
+        ? editing
+          ? "Saving…"
+          : "Publishing…"
+        : editing
+          ? "Save changes"
+          : "Publish Live on Radar";
+  const cancelLabel = editing ? "Discard changes" : "Cancel";
   const spinner = busy ? (
     <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden />
   ) : null;
@@ -526,12 +566,18 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
       className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]"
     >
       <div className="min-w-0 space-y-5">
+        {departed ? (
+          <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-warning">
+            This trip is under way. You can change the summary, itinerary, photo, stops not yet reached and the end date.
+          </p>
+        ) : null}
         <FormSection step={1} title="Route" description="Where you start, when you leave, and every stop on the way.">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="From City" htmlFor={id("origin")} error={errors.origin_city_id}>
               <CityPicker
                 id={id("origin")}
                 value={form.origin}
+                disabled={departed}
                 onChange={(city) => {
                   set("origin", city);
                   clearError("origin_city_id");
@@ -547,6 +593,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
                 id={id("date")}
                 type="date"
                 value={form.date}
+                disabled={departed}
                 min={dateBounds?.min}
                 max={dateBounds?.max}
                 onChange={(e) => changeDeparture(e.target.value)}
@@ -608,10 +655,11 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
                 id={id("seats")}
                 type="number"
                 inputMode="numeric"
-                min={MIN_SEATS}
+                min={minSeats}
                 max={MAX_SEATS}
                 step={1}
                 value={form.seats}
+                disabled={departed}
                 onChange={(e) => {
                   set("seats", e.target.value);
                   clearError("open_seats");
@@ -630,6 +678,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
                     <select
                       id={id("currency")}
                       value={form.currency}
+                      disabled={departed}
                       onChange={(e) => {
                         set("currency", e.target.value as CurrencyCode);
                         clearError("currency", "cost_per_seat_minor");
@@ -673,6 +722,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
                       step={minorUnitDigits(form.currency) === 0 ? 1 : 0.01}
                       placeholder="1800"
                       value={form.cost}
+                      disabled={departed}
                       onChange={(e) => {
                         set("cost", e.target.value);
                         clearError("cost_per_seat_minor");
@@ -695,15 +745,36 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
         </FormSection>
 
         <FormSection step={3} title="Trip details" description="Help travelers decide: a photo, a short summary and your plan.">
-          <CoverImageField
-            id={id("cover")}
-            cover={cover}
-            error={errors.cover_image_key}
-            onPick={(file) => void handleCoverPicked(file)}
-            onAdjust={adjustCover}
-            onRemove={removeCover}
-          />
-
+          {editing?.cover_image_url && keepCover && cover.status === "empty" ? (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-fg">Trip photo</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={editing.cover_image_url} alt="Current trip cover" className="aspect-[5/2] w-full rounded-xl object-cover" />
+              <button type="button" onClick={() => setKeepCover(false)} className="btn btn-secondary mt-2 px-3 py-1.5 text-xs">
+                Replace or remove photo
+              </button>
+            </div>
+          ) : (
+            <div>
+              <CoverImageField
+                id={id("cover")}
+                cover={cover}
+                error={errors.cover_image_key}
+                onPick={(file) => void handleCoverPicked(file)}
+                onAdjust={adjustCover}
+                onRemove={removeCover}
+              />
+              {editing?.cover_image_url && cover.status === "empty" ? (
+                <button
+                  type="button"
+                  onClick={() => setKeepCover(true)}
+                  className="mt-2 cursor-pointer text-xs font-semibold text-accent hover:underline"
+                >
+                  Keep the current photo
+                </button>
+              ) : null}
+            </div>
+          )}
           <Field label="Trip Summary" htmlFor={id("summary")} error={errors.summary}>
             <AutoGrowTextarea
               id={id("summary")}
@@ -835,6 +906,9 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
             <div className="relative aspect-[5/2] overflow-hidden bg-sunken">
               {cover.status === "ready" ? (
                 <FramedCover source={cover.source} adjust={cover.adjust} alt="" />
+              ) : keepCover && editing?.cover_image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={editing.cover_image_url} alt="" className="absolute inset-0 h-full w-full object-cover" />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-sunken text-fg-subtle">
                   <svg className="h-8 w-8 opacity-70" fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 24 24" aria-hidden>
@@ -875,7 +949,7 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
 
           <div className="rounded-2xl border border-line bg-raised p-4">
             <div className="mb-2.5 flex items-center justify-between">
-              <p className="text-xs font-semibold text-fg">Ready to publish</p>
+              <p className="text-xs font-semibold text-fg">{editing ? "Ready to save" : "Ready to publish"}</p>
               <p className="text-[11px] font-semibold text-accent" aria-live="polite">
                 {doneCount} / {checklist.length}
               </p>
@@ -908,9 +982,11 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
               {submitLabel}
             </button>
             <button type="button" onClick={cancel} className="mt-2 w-full cursor-pointer rounded-xl px-4 py-2 text-sm font-medium text-fg-secondary transition-colors hover:bg-tint/[0.06] hover:text-fg">
-              Cancel
+              {cancelLabel}
             </button>
-            <p className="mt-1 text-center text-[11px] text-fg-subtle">Shown on the map and in search right away.</p>
+            <p className="mt-1 text-center text-[11px] text-fg-subtle">
+              {editing ? "Your crew is told what changed." : "Shown on the map and in search right away."}
+            </p>
           </div>
         </div>
       </aside>
@@ -927,11 +1003,11 @@ export function HostRouteForm({ onUnauthorized, onPublished }: HostRouteFormProp
             </p>
           </div>
           <button type="button" onClick={cancel} className="hidden cursor-pointer rounded-xl px-3 py-2.5 text-sm font-medium text-fg-secondary transition-colors hover:bg-tint/[0.06] hover:text-fg sm:block">
-            Cancel
+            {cancelLabel}
           </button>
           <button type="submit" disabled={submitDisabled} aria-busy={busy} className="btn btn-primary shrink-0 px-4 py-2.5 text-sm font-bold">
             {spinner}
-            <span className="sm:hidden">{busy ? submitLabel : "Publish"}</span>
+            <span className="sm:hidden">{busy ? submitLabel : editing ? "Save" : "Publish"}</span>
             <span className="hidden sm:inline">{submitLabel}</span>
           </button>
         </div>

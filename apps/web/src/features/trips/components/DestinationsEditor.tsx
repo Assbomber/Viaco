@@ -9,6 +9,11 @@ import { FieldError, inputClass, panelClass } from "./formParts";
 export interface DestinationRow extends StopDates {
   id: number;
   city: City | null;
+  /**
+   * Parts of a trip under way that can no longer change: the stop itself (city
+   * and arrival, once reached) and its departure.
+   */
+  locked?: { stop: boolean; departure: boolean };
 }
 
 export type DestinationField = "city_id" | "arrival_date" | "departure_date";
@@ -144,6 +149,7 @@ export function DestinationsEditor({
                   onChange={(city) => onCityChange(row.id, city)}
                   placeholder={isFinal ? "Final destination…" : "Select destination…"}
                   unavailable={unavailable}
+                  disabled={row.locked?.stop}
                   className="px-3 py-2 sm:text-sm"
                   aria-invalid={errors[cityKey] ? true : undefined}
                   aria-describedby={errors[cityKey] ? `${cityId}-error` : undefined}
@@ -159,6 +165,7 @@ export function DestinationsEditor({
                   id={arriveId}
                   type="date"
                   value={row.arrival}
+                  disabled={row.locked?.stop}
                   min={arriveMin}
                   max={maxStopDate || undefined}
                   onChange={(e) => onArrivalChange(row.id, e.target.value)}
@@ -182,6 +189,7 @@ export function DestinationsEditor({
                     id={leaveId}
                     type="date"
                     value={row.departure}
+                    disabled={row.locked?.departure}
                     min={row.arrival || arriveMin}
                     max={maxStopDate || undefined}
                     onChange={(e) => onDepartureChange(row.id, e.target.value)}
@@ -196,7 +204,7 @@ export function DestinationsEditor({
               <button
                 type="button"
                 onClick={() => onRemove(row.id)}
-                disabled={rows.length <= 1}
+                disabled={rows.length <= 1 || row.locked?.stop}
                 aria-label={`Remove destination ${index + 1}`}
                 title="Remove destination"
                 className="mt-3.5 flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-tint/[0.06] hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"

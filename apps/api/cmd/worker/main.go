@@ -5,6 +5,8 @@
 //   - Reconcile: at start-up and every 24 hours, recomputes the search and map
 //     tables from trips and repairs any difference. Any drift is logged as an
 //     error: trip writes keep them exact, so it means a bug.
+//   - Chat retention: every hour, deletes the chat of trips that closed almost
+//     30 days ago (chat.RetentionLimit).
 //
 // The API runs migrations; until they are applied, jobs fail and retry on
 // their next tick. Several workers may run: each job takes a database lock,
@@ -19,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Assbomber/Viaco/apps/api/internal/chat"
 	"github.com/Assbomber/Viaco/apps/api/internal/mapfeed"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/database"
@@ -30,6 +33,7 @@ import (
 const (
 	snapshotEvery  = time.Minute
 	reconcileEvery = 24 * time.Hour
+	purgeEvery     = time.Hour
 	jobTimeout     = 5 * time.Minute
 )
 
@@ -71,11 +75,14 @@ func main() {
 	slog.Info("worker started")
 	reconcile(ctx, pool)
 	buildSnapshots(ctx, pool)
+	purgeChats(ctx, pool)
 
 	snapshots := time.NewTicker(snapshotEvery)
 	defer snapshots.Stop()
 	reconciles := time.NewTicker(reconcileEvery)
 	defer reconciles.Stop()
+	purges := time.NewTicker(purgeEvery)
+	defer purges.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -85,6 +92,8 @@ func main() {
 			buildSnapshots(ctx, pool)
 		case <-reconciles.C:
 			reconcile(ctx, pool)
+		case <-purges.C:
+			purgeChats(ctx, pool)
 		}
 	}
 }
@@ -117,6 +126,20 @@ func reconcile(ctx context.Context, pool *pgxpool.Pool) {
 			"rows", drift.Total(), "by_table", map[string]int64(drift), "took", time.Since(start))
 	default:
 		slog.InfoContext(ctx, "search and map tables match trips", "took", time.Since(start))
+	}
+}
+
+func purgeChats(ctx context.Context, pool *pgxpool.Pool) {
+	ctx, cancel := context.WithTimeout(ctx, jobTimeout)
+	defer cancel()
+	deleted, overdue, err := chat.Purge(ctx, pool, time.Now())
+	switch {
+	case err != nil:
+		slog.ErrorContext(ctx, "purge closed trip chats", "err", err, "deleted_conversations", deleted)
+	case overdue > 0:
+		slog.ErrorContext(ctx, "chats are stored past their retention limit", "conversations", overdue)
+	default:
+		slog.InfoContext(ctx, "purged closed trip chats", "deleted_conversations", deleted)
 	}
 }
 

@@ -28,7 +28,7 @@ func TestAchievementsCountOnlyEndedTrips(t *testing.T) {
 		hosted(trip.StatusPublished, date(time.June, 9), date(time.June, 10), "d", "e"),  // ongoing
 		hosted(trip.StatusPublished, date(time.July, 1), date(time.July, 2), "f", "g"),   // upcoming
 		hosted(trip.StatusCancelled, date(time.April, 1), date(time.April, 2), "h", "i"), // cancelled
-	}, today)
+	}, today, "")
 
 	want := Stats{Trips: 2, Cities: 3, DistanceKm: 222, DaysOnRoad: 3} // one degree of latitude per leg
 	if a.Stats != want {
@@ -49,7 +49,7 @@ func TestAchievementsRank(t *testing.T) {
 	for range 3 {
 		trips = append(trips, hosted(trip.StatusPublished, date(time.May, 1), date(time.May, 2), "a", "b"))
 	}
-	got := achievements(trips, date(time.June, 1)).Rank
+	got := achievements(trips, date(time.June, 1), "").Rank
 	want := Rank{Name: "Voyager", NextName: "Pathfinder", NextAt: 8}
 	if got != want {
 		t.Errorf("rank = %+v, want %+v", got, want)

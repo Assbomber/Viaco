@@ -22,6 +22,7 @@ type Store interface {
 	ListTrips(ctx context.Context, f ListFilter) ([]Trip, error)
 	ListHostTrips(ctx context.Context, hostID string, limit int) ([]Trip, error)
 	CancelTrip(ctx context.Context, id, hostID string) error
+	UpdateTrip(ctx context.Context, id, hostID string, in UpdateTripInput, today Date, notify PostNotice) (Updated, error)
 }
 
 // PostgresStore implements Store backed by PostgreSQL.
@@ -37,7 +38,7 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 // CreateTrip publishes a trip with its stops and itinerary in one transaction.
 // The input must already be normalized and validated.
 func (s *PostgresStore) CreateTrip(ctx context.Context, hostID string, in CreateTripInput) (Trip, error) {
-	if err := s.checkCities(ctx, in); err != nil {
+	if err := checkCities(ctx, s.pool, in, nil); err != nil {
 		return Trip{}, err
 	}
 
@@ -62,6 +63,23 @@ func (s *PostgresStore) CreateTrip(ctx context.Context, hostID string, in Create
 		return Trip{}, fmt.Errorf("insert trip: %w", err)
 	}
 
+	if err := writeRoute(ctx, tx, id, in); err != nil {
+		return Trip{}, err
+	}
+	// Search and map tables follow the trip in the same transaction.
+	if err := projection.Apply(ctx, tx, id, projection.Add); err != nil {
+		return Trip{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Trip{}, fmt.Errorf("commit tx: %w", err)
+	}
+	return s.GetTrip(ctx, id)
+}
+
+// writeRoute inserts a trip's stops, itinerary and search segments. The trip
+// must have none.
+func writeRoute(ctx context.Context, tx pgx.Tx, id string, in CreateTripInput) error {
 	batch := &pgx.Batch{}
 	const insertStop = `
 		INSERT INTO trip_stops (trip_id, position, city_id, arrival_date, departure_date)
@@ -81,32 +99,26 @@ func (s *PostgresStore) CreateTrip(ctx context.Context, hostID string, in Create
 		`, id, i, it.Title, it.Description)
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
-		return Trip{}, fmt.Errorf("insert stops and itinerary: %w", err)
+		return fmt.Errorf("insert stops and itinerary: %w", err)
 	}
+	return projection.InsertSegments(ctx, tx, id)
+}
 
-	// Search and map tables follow the trip in the same transaction.
-	if err := projection.InsertSegments(ctx, tx, id); err != nil {
-		return Trip{}, err
-	}
-	if err := projection.Apply(ctx, tx, id, projection.Add); err != nil {
-		return Trip{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return Trip{}, fmt.Errorf("commit tx: %w", err)
-	}
-	return s.GetTrip(ctx, id)
+// querier is what reads need: the pool, or a transaction.
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
 // checkCities returns an UnknownCityError naming the first origin or
-// destination that is not an active city.
-func (s *PostgresStore) checkCities(ctx context.Context, in CreateTripInput) error {
+// destination that is not an active city, other than those in allowed.
+func checkCities(ctx context.Context, q querier, in CreateTripInput, allowed map[string]bool) error {
 	ids := make([]string, 0, len(in.Destinations)+1)
 	ids = append(ids, in.OriginCityID)
 	for _, d := range in.Destinations {
 		ids = append(ids, d.CityID)
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id FROM cities WHERE id = ANY($1) AND is_active`, ids)
+	rows, err := q.Query(ctx, `SELECT id FROM cities WHERE id = ANY($1) AND is_active`, ids)
 	if err != nil {
 		return fmt.Errorf("check cities: %w", err)
 	}
@@ -118,11 +130,12 @@ func (s *PostgresStore) checkCities(ctx context.Context, in CreateTripInput) err
 	for _, id := range found {
 		active[id] = true
 	}
-	if !active[in.OriginCityID] {
+	known := func(id string) bool { return active[id] || allowed[id] }
+	if !known(in.OriginCityID) {
 		return &UnknownCityError{Field: "origin_city_id"}
 	}
 	for i, d := range in.Destinations {
-		if !active[d.CityID] {
+		if !known(d.CityID) {
 			return &UnknownCityError{Field: fmt.Sprintf("destinations[%d].city_id", i)}
 		}
 	}
@@ -131,6 +144,10 @@ func (s *PostgresStore) checkCities(ctx context.Context, in CreateTripInput) err
 
 // attachStops loads the stops of every given trip in one query.
 func (s *PostgresStore) attachStops(ctx context.Context, trips []Trip) error {
+	return attachStops(ctx, s.pool, trips)
+}
+
+func attachStops(ctx context.Context, q querier, trips []Trip) error {
 	if len(trips) == 0 {
 		return nil
 	}
@@ -141,7 +158,7 @@ func (s *PostgresStore) attachStops(ctx context.Context, trips []Trip) error {
 		index[t.ID] = i
 		trips[i].Stops = []Stop{}
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := q.Query(ctx, `
 		SELECT s.trip_id, s.position, s.arrival_date, s.departure_date,
 		       c.id, c.name, c.region, c.country_code, c.latitude, c.longitude
 		FROM trip_stops s
@@ -183,7 +200,7 @@ func (s *PostgresStore) attachStops(ctx context.Context, trips []Trip) error {
 // tripColumns selects a trip with its host and both cities; scanned by scanTrip.
 const tripColumns = `
 	t.id, t.departure_date, t.end_date, t.open_seats, t.seats_filled, t.currency, t.cost_per_seat_minor,
-	t.summary, t.cover_image_key, t.status, t.published_at, t.created_at, t.updated_at,
+	t.summary, t.cover_image_key, t.status, t.published_at, t.created_at, t.updated_at, t.closes_at,
 	u.id, u.name, u.avatar_url,
 	o.id, o.name, o.region, o.country_code, o.latitude, o.longitude,
 	d.id, d.name, d.region, d.country_code, d.latitude, d.longitude`
@@ -198,7 +215,7 @@ func scanTrip(row pgx.Row) (Trip, error) {
 	var t Trip
 	err := row.Scan(
 		&t.ID, &t.DepartureDate.Time, &t.EndDate.Time, &t.OpenSeats, &t.SeatsFilled, &t.Currency, &t.CostPerSeatMinor,
-		&t.Summary, &t.CoverImageKey, &t.Status, &t.PublishedAt, &t.CreatedAt, &t.UpdatedAt,
+		&t.Summary, &t.CoverImageKey, &t.Status, &t.PublishedAt, &t.CreatedAt, &t.UpdatedAt, &t.ClosesAt,
 		&t.Host.ID, &t.Host.Name, &t.Host.AvatarURL,
 		&t.Origin.ID, &t.Origin.Name, &t.Origin.Region, &t.Origin.CountryCode, &t.Origin.Latitude, &t.Origin.Longitude,
 		&t.Destination.ID, &t.Destination.Name, &t.Destination.Region, &t.Destination.CountryCode,
@@ -217,10 +234,14 @@ func collectTrips(rows pgx.Rows) ([]Trip, error) {
 
 // GetTrip returns a non-draft trip with its itinerary.
 func (s *PostgresStore) GetTrip(ctx context.Context, id string) (Trip, error) {
+	return getTrip(ctx, s.pool, id)
+}
+
+func getTrip(ctx context.Context, q querier, id string) (Trip, error) {
 	if !isUUID(id) {
 		return Trip{}, ErrNotFound
 	}
-	t, err := scanTrip(s.pool.QueryRow(ctx, `SELECT `+tripColumns+tripJoins+`
+	t, err := scanTrip(q.QueryRow(ctx, `SELECT `+tripColumns+tripJoins+`
 		WHERE t.id = $1 AND t.status <> 'draft'`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Trip{}, ErrNotFound
@@ -229,12 +250,12 @@ func (s *PostgresStore) GetTrip(ctx context.Context, id string) (Trip, error) {
 		return Trip{}, fmt.Errorf("get trip: %w", err)
 	}
 	one := []Trip{t}
-	if err := s.attachStops(ctx, one); err != nil {
+	if err := attachStops(ctx, q, one); err != nil {
 		return Trip{}, err
 	}
 	t = one[0]
 
-	rows, err := s.pool.Query(ctx, `
+	rows, err := q.Query(ctx, `
 		SELECT position, title, description
 		FROM trip_itinerary_items
 		WHERE trip_id = $1
@@ -319,6 +340,30 @@ func (s *PostgresStore) ListHostTrips(ctx context.Context, hostID string, limit 
 	return trips, nil
 }
 
+// ListTravelerTrips returns the trips a user hosts (in any status) or has been
+// approved to join, latest departure first.
+func (s *PostgresStore) ListTravelerTrips(ctx context.Context, userID string, limit int) ([]Trip, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+tripColumns+tripJoins+`
+		WHERE t.id IN (
+			SELECT id FROM trips WHERE host_id = $1
+			UNION ALL
+			SELECT trip_id FROM trip_memberships WHERE user_id = $1 AND status = 'approved'
+		)
+		ORDER BY t.departure_date DESC, t.id
+		LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list traveler trips: %w", err)
+	}
+	trips, err := collectTrips(rows)
+	if err != nil {
+		return nil, fmt.Errorf("scan traveler trips: %w", err)
+	}
+	if err := s.attachStops(ctx, trips); err != nil {
+		return nil, err
+	}
+	return trips, nil
+}
+
 // CancelTrip cancels a published trip on behalf of its host. The trip row is
 // locked for the transaction, so its counters are removed exactly once even
 // when the host cancels twice at the same moment.
@@ -328,11 +373,12 @@ func (s *PostgresStore) CancelTrip(ctx context.Context, id, hostID string) error
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var host, status string
+		var ended bool
 		err := tx.QueryRow(ctx, `
-			SELECT host_id, status FROM trips
+			SELECT host_id, status, closes_at <= now() FROM trips
 			WHERE id = $1 AND status <> 'draft'
 			FOR UPDATE
-		`, id).Scan(&host, &status)
+		`, id).Scan(&host, &status, &ended)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			return ErrNotFound
@@ -340,7 +386,7 @@ func (s *PostgresStore) CancelTrip(ctx context.Context, id, hostID string) error
 			return fmt.Errorf("lock trip: %w", err)
 		case host != hostID:
 			return ErrForbidden
-		case status != "published":
+		case status != "published" || ended:
 			return ErrNotCancellable
 		}
 
@@ -349,7 +395,7 @@ func (s *PostgresStore) CancelTrip(ctx context.Context, id, hostID string) error
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE trips SET status = 'cancelled', updated_at = now() WHERE id = $1
+			UPDATE trips SET status = 'cancelled', cancelled_at = now(), updated_at = now() WHERE id = $1
 		`, id); err != nil {
 			return fmt.Errorf("cancel trip: %w", err)
 		}

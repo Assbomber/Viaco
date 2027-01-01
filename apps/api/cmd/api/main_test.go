@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
+	"github.com/Assbomber/Viaco/apps/api/internal/platform/realtime"
 )
 
 func TestHealthz(t *testing.T) {
-	e := newServer(config.Config{Web: config.WebConfig{URL: "http://localhost:3000"}}, nil)
+	e := newServer(config.Config{Web: config.WebConfig{URL: "http://localhost:3000"}}, nil, realtime.NewHub())
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
@@ -28,7 +29,7 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestHealthzMethodNotAllowed(t *testing.T) {
-	e := newServer(config.Config{Web: config.WebConfig{URL: "http://localhost:3000"}}, nil)
+	e := newServer(config.Config{Web: config.WebConfig{URL: "http://localhost:3000"}}, nil, realtime.NewHub())
 
 	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
 	rec := httptest.NewRecorder()

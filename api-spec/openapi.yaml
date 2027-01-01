@@ -33,8 +33,354 @@ tags:
     description: Aggregated data for the live route map.
   - name: Profiles
     description: Traveler profiles, achievements and wishlists.
+  - name: Membership
+    description: Join requests and a trip's crew. Refused once the trip has closed.
+  - name: Chat
+    description: |
+      Crew and private host conversations, available only while their trip is
+      open and deleted within 30 days of its closure.
 
 paths:
+  /v1/trips/{id}/membership:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+    get:
+      tags: [Membership]
+      summary: My relationship with a trip
+      operationId: getMembership
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The viewer's status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Membership" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/join-requests:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+    get:
+      tags: [Membership]
+      summary: Pending join requests (host)
+      description: Oldest first, up to 100. Empty once the trip has closed.
+      operationId: listJoinRequests
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Pending requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/JoinRequest" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Membership]
+      summary: Ask to join
+      description: |
+        Sends the host the first message of a private conversation. Allowed until
+        the trip's end date while seats are free; not after being removed.
+      operationId: requestToJoin
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_msg_id, message]
+              additionalProperties: false
+              properties:
+                client_msg_id: { type: string, format: uuid }
+                message: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "204": { description: Requested. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/join-requests/mine:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+    delete:
+      tags: [Membership]
+      summary: Withdraw my request
+      operationId: withdrawJoinRequest
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Withdrawn. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/join-requests/{userId}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+      - { $ref: "#/components/parameters/UserID" }
+    post:
+      tags: [Membership]
+      summary: Approve a request (host)
+      description: Takes a seat and adds the traveler to the crew chat.
+      operationId: approveJoinRequest
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Approved. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/join-requests/{userId}/decline:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+      - { $ref: "#/components/parameters/UserID" }
+    post:
+      tags: [Membership]
+      summary: Decline a request (host)
+      operationId: declineJoinRequest
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Declined. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/members:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+    get:
+      tags: [Membership]
+      summary: The crew (host and members only)
+      operationId: listMembers
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The host, then members in the order they joined.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CrewMember" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/members/me:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+    delete:
+      tags: [Membership]
+      summary: Leave a trip
+      operationId: leaveTrip
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Left; the seat is free. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/trips/{id}/members/{userId}:
+    parameters:
+      - { $ref: "#/components/parameters/TripID" }
+      - { $ref: "#/components/parameters/UserID" }
+    delete:
+      tags: [Membership]
+      summary: Remove a member (host)
+      description: Ends their chat access and they cannot ask to join this trip again.
+      operationId: removeMember
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/conversations:
+    get:
+      tags: [Chat]
+      summary: My conversations
+      description: Conversations of open trips, most recently active first, up to 100.
+      operationId: listConversations
+      security: [{ session: [] }]
+      parameters:
+        - { name: trip_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Conversations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Conversation" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/conversations/{id}/messages:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Chat]
+      summary: Read messages
+      description: Newest first. 404 for outsiders and once the trip has closed.
+      operationId: listMessages
+      security: [{ session: [] }]
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: A page of messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ChatMessage" } }
+                  next_cursor: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [Chat]
+      summary: Send a message
+      description: |
+        Retrying with the same `client_msg_id` returns the stored message. At most
+        20 messages per sender in 30 seconds.
+      operationId: sendMessage
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_msg_id, body]
+              additionalProperties: false
+              properties:
+                client_msg_id: { type: string, format: uuid }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "201":
+          description: The message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatMessage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/conversations/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Chat]
+      summary: Mark as read
+      operationId: markRead
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id]
+              additionalProperties: false
+              properties:
+                message_id: { type: integer, format: int64 }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/messages/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    delete:
+      tags: [Chat]
+      summary: Delete a message
+      description: Senders delete their own; the host may delete any crew message.
+      operationId: deleteMessage
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Deleted; its text is erased. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/messages/{id}/report:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      tags: [Chat]
+      summary: Report a message
+      operationId: reportMessage
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Reported. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /v1/chat/stream:
+    get:
+      tags: [Chat]
+      summary: Live events (Server-Sent Events)
+      description: |
+        A `ready` event on connection (reload what you show), then one `data`
+        line per change, carrying ids only (`ChatEvent`). The server ends the
+        stream after 10 minutes; clients reconnect.
+      operationId: streamChat
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/ChatEvent" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
   /healthz:
     get:
       tags: [Health]
@@ -290,6 +636,35 @@ paths:
               schema: { $ref: "#/components/schemas/Trip" }
         "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/InternalError" }
+    put:
+      tags: [Trips]
+      summary: Edit a trip
+      description: |
+        The host replaces an open trip's details. Before departure anything may
+        change, except that seats can't go below those filled. After it, only the
+        summary, itinerary, cover, stops not yet reached and the end date may
+        change. Crew members are told in the crew chat.
+      operationId: updateTrip
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTripRequest" }
+      responses:
+        "200":
+          description: The trip as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Trip" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
     delete:
       tags: [Trips]
       summary: Cancel a trip
@@ -302,7 +677,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: The trip is not published (already cancelled or completed).
+          description: The trip is not published, or has already closed.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -378,8 +753,10 @@ paths:
       tags: [Profiles]
       summary: A traveler's public profile
       description: |
-        No email, and no hidden, cancelled or in-progress trips. Stats, rank,
-        badges and passport count only ended, not hidden, hosted trips.
+        No email, and no hidden, cancelled or in-progress trips. Joined trips
+        appear only once completed, because a trip's crew is private. Stats,
+        rank, badges and passport count only ended, not hidden, trips the
+        traveler hosted or joined.
       operationId: getPublicProfile
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -610,7 +987,23 @@ components:
       name: viaco_session
       description: Set by `/auth/google/callback`. HttpOnly, SameSite=Lax; Secure in production.
 
+  parameters:
+    TripID:
+      { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    UserID:
+      { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+
   responses:
+    Conflict:
+      description: The current state does not allow it (e.g. the trip closed or is full).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: A rate or count limit was reached.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     BadRequest:
       description: Malformed request (e.g. invalid JSON, unknown field, wrong type).
       content:
@@ -660,6 +1053,82 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    Person:
+      type: object
+      required: [id, name, avatar_url]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        avatar_url: { type: string }
+    Membership:
+      type: object
+      required: [status, can_request]
+      properties:
+        status: { type: string, enum: [none, host, pending, approved, declined, withdrawn, left, removed] }
+        can_request: { type: boolean }
+    CrewMember:
+      allOf:
+        - { $ref: "#/components/schemas/Person" }
+        - type: object
+          required: [host]
+          properties:
+            host: { type: boolean }
+    JoinRequest:
+      type: object
+      required: [traveler, conversation_id, message]
+      properties:
+        traveler: { $ref: "#/components/schemas/Person" }
+        conversation_id: { type: string, format: uuid }
+        message: { type: string, description: The first message of this request. }
+    ChatMessage:
+      type: object
+      required: [id, conversation_id, kind, sender, client_msg_id, body, deleted, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        conversation_id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [user, trip_update]
+          description: "`trip_update` is a notice that the host changed the trip; it can't be deleted or reported."
+        sender: { $ref: "#/components/schemas/Person" }
+        client_msg_id: { type: string, format: uuid }
+        body: { type: string, description: Empty when deleted. }
+        deleted: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Conversation:
+      type: object
+      required: [id, kind, trip, counterpart, writable, last_message, unread]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [crew, request] }
+        trip:
+          type: object
+          required: [id, host_id, origin_name, destination_name, closes_at]
+          properties:
+            id: { type: string, format: uuid }
+            host_id: { type: string, format: uuid }
+            origin_name: { type: string }
+            destination_name: { type: string }
+            closes_at: { type: string, format: date-time }
+        counterpart:
+          description: The other side of a request conversation; null for the crew.
+          oneOf:
+            - { $ref: "#/components/schemas/Person" }
+            - { type: "null" }
+        writable: { type: boolean }
+        last_message:
+          oneOf:
+            - { $ref: "#/components/schemas/ChatMessage" }
+            - { type: "null" }
+        unread: { type: integer, description: Capped at 100. }
+    ChatEvent:
+      type: object
+      required: [type, trip_id]
+      properties:
+        type: { type: string, enum: [message, message_deleted, membership] }
+        trip_id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        message_id: { type: integer, format: int64 }
     ProfileDetails:
       type: object
       additionalProperties: false
@@ -688,12 +1157,13 @@ components:
         pace: { type: string }
         trips:
           type: array
-          description: Hosted trips, latest departure first.
+          description: Hosted and joined trips, latest departure first.
           items:
             type: object
-            required: [id, state, departure_date, end_date, cities, hidden]
+            required: [id, hosted, state, departure_date, end_date, cities, hidden]
             properties:
               id: { type: string, format: uuid }
+              hosted: { type: boolean, description: "False when the traveler joined as crew." }
               state: { type: string, enum: [upcoming, ongoing, completed, cancelled] }
               departure_date: { type: string, format: date }
               end_date: { type: string, format: date }
@@ -852,8 +1322,21 @@ components:
             final destination`).
 
     CreateTripRequest:
+      unevaluatedProperties: false
+      allOf: [{ $ref: "#/components/schemas/TripFields" }]
+
+    UpdateTripRequest:
+      unevaluatedProperties: false
+      allOf:
+        - { $ref: "#/components/schemas/TripFields" }
+        - type: object
+          properties:
+            keep_cover_image:
+              type: boolean
+              description: Keeps the current cover; `cover_image_key` is then ignored.
+
+    TripFields:
       type: object
-      additionalProperties: false
       required:
         [origin_city_id, destinations, departure_date, duration_days, open_seats, currency, cost_per_seat_minor, summary]
       description: |
@@ -986,6 +1469,7 @@ components:
         - cover_image_url
         - status
         - published_at
+        - closes_at
         - created_at
         - updated_at
       properties:
@@ -1022,6 +1506,12 @@ components:
           description: Only in single-trip responses (create, get), and omitted when the trip has no itinerary.
           items: { $ref: "#/components/schemas/ItineraryItem" }
         published_at: { type: [string, "null"], format: date-time }
+        closes_at:
+          type: string
+          format: date-time
+          description: |
+            When the trip becomes read-only and its chat unavailable: its
+            cancellation, or the end of the day after `end_date` (UTC).
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

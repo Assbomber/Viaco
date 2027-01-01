@@ -13,8 +13,12 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/db"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/database"
+	"github.com/Assbomber/Viaco/apps/api/internal/platform/realtime"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/telemetry"
 )
+
+// chatChannel is the database notification channel of chat events.
+const chatChannel = "viaco_chat"
 
 func main() {
 	cfg, err := config.Load()
@@ -51,11 +55,18 @@ func main() {
 	}
 	slog.Info("database connected and migrated")
 
+	// Live chat events, shared by every API instance through the database.
+	broker := realtime.NewPostgres(pool, chatChannel)
+	go broker.Run(ctx, nil)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Server.Port,
-		Handler:           newServer(cfg, pool),
+		Handler:           newServer(cfg, pool, broker),
 		ReadHeaderTimeout: cfg.Server.ReadHeaderTimeout,
 	}
+
+	// Ends open event streams, which would otherwise hold up Shutdown.
+	srv.RegisterOnShutdown(broker.Close)
 
 	go func() {
 		slog.Info("api listening", "env", cfg.Env, "addr", srv.Addr)

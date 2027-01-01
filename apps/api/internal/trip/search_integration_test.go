@@ -4,15 +4,13 @@ package trip_test
 
 import (
 	"context"
-	"fmt"
-	"net/url"
-	"os"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/Assbomber/Viaco/apps/api/db"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/database"
+	"github.com/Assbomber/Viaco/apps/api/internal/platform/database/dbtest"
 	"github.com/Assbomber/Viaco/apps/api/internal/trip"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -21,7 +19,7 @@ import (
 
 func TestIntegrationSearchTrips(t *testing.T) {
 	ctx := context.Background()
-	pool := scratchDB(t, ctx)
+	pool := dbtest.Scratch(t, ctx)
 
 	if err := database.Migrate(ctx, pool, db.Migrations); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -403,37 +401,4 @@ func seedFixture(t *testing.T, ctx context.Context, pool *pgxpool.Pool) string {
 func today() trip.Date {
 	n := time.Now().UTC()
 	return trip.Date{Time: time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)}
-}
-
-func scratchDB(t *testing.T, ctx context.Context) *pgxpool.Pool {
-	t.Helper()
-	base := os.Getenv("DATABASE_URL")
-	if base == "" {
-		t.Skip("DATABASE_URL not set")
-	}
-	admin, err := pgxpool.New(ctx, base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := fmt.Sprintf("viaco_search_it_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, `CREATE DATABASE `+name); err != nil {
-		t.Fatalf("create scratch database: %v", err)
-	}
-	u, err := url.Parse(base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.Path = "/" + name
-	pool, err := pgxpool.New(ctx, u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		pool.Close()
-		if _, err := admin.Exec(context.Background(), `DROP DATABASE `+name+` WITH (FORCE)`); err != nil {
-			t.Logf("drop scratch database %s: %v", name, err)
-		}
-		admin.Close()
-	})
-	return pool
 }

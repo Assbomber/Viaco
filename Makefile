@@ -63,7 +63,7 @@ dev-web: ## Run only the Next.js frontend
 dev-api: ## Run only the Go API
 	cd $(API_DIR) && go run ./cmd/api
 
-dev-worker: ## Run the background worker (map snapshots, nightly reconcile); not part of make dev until production runs it
+dev-worker: ## Run the background worker (map snapshots, nightly reconcile, chat retention); not part of make dev
 	cd $(API_DIR) && go run ./cmd/worker
 
 ## ---------- Infrastructure ----------
@@ -118,8 +118,8 @@ test: test-api ## Run all tests
 test-api: ## Run Go tests
 	cd $(API_DIR) && go test ./...
 
-test-db: ## Integration-test trip writes and search against a scratch Postgres database (needs make infra-up)
-	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/projection/ ./internal/trip/
+test-db: ## Integration-test trips, membership and chat against a scratch Postgres database (needs make infra-up)
+	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/projection/ ./internal/trip/ ./internal/membership/ ./internal/platform/realtime/
 
 test-storage: ## Integration-test object storage against local RustFS (needs make infra-up)
 	cd $(API_DIR) && set -a && . ../../.env && set +a && go test -tags integration -count=1 -run Integration ./internal/platform/storage/

@@ -57,6 +57,12 @@ export interface CreateTripRequest {
   itinerary: ItineraryItemInput[];
 }
 
+/** `PUT /v1/trips/:id`: the whole trip, as on creation. */
+export interface UpdateTripRequest extends CreateTripRequest {
+  /** Keeps the current cover; `cover_image_key` is then ignored. */
+  keep_cover_image: boolean;
+}
+
 /** `POST /v1/uploads` response: PUT the file to `upload_url` with `headers`. */
 export interface PresignedUpload {
   key: string;
@@ -163,6 +169,8 @@ export interface Trip {
   status: "draft" | "published" | "cancelled" | "completed";
   itinerary?: Array<{ position: number; title: string; description: string }>;
   published_at: string | null;
+  /** When the trip becomes read-only and its chat unavailable. */
+  closes_at: string;
   created_at: string;
   updated_at: string;
 }
