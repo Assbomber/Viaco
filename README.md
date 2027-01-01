@@ -56,7 +56,7 @@ Run `make` with no arguments to list every command.
 |------------------|--------------|
 | `make setup`     | Installs tools, dependencies and git hooks. Run again after pulling changes that add dependencies. |
 | `make dev`       | Runs the web app and the API together |
-| `make dev-worker` | Runs the background worker (live map snapshots, nightly check of the search and map tables). Not part of `make dev` until production runs it; without it the map reads the daily counters directly. |
+| `make dev-worker` | Runs the background worker (live map snapshots, nightly check of the search and map tables, deletion of closed trips' chats). Not part of `make dev`; without it the map reads the daily counters directly. Production setup: [chat.md](docs/architecture/chat.md). |
 | `make dev-web`   | Runs only the frontend |
 | `make dev-api`   | Runs only the API |
 | `make infra-up`  | Starts local infra (Postgres, RustFS object storage, Grafana LGTM) via Docker Compose |
@@ -204,6 +204,7 @@ variable). The API reads it in dev, `apps/web/next.config.ts` loads it for the w
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | API | — | Google login. Login is disabled when unset. |
 | `NEXT_PUBLIC_API_URL` | Web | `http://localhost:8080` | Base URL of the API, used for login and data |
 | `NEXT_PUBLIC_HOME_LIVE_DATA` | Web | `false` | `true` = homepage stats read `/v1/home` + `/v1/stats/live`; otherwise built-in mock data. The live map always uses the API. |
+| `NEXT_PUBLIC_CHAT_TRANSPORT` | Web | (live stream) | `poll` = open pages check for chat changes every 5 seconds, for hosting that can't stream. See [chat.md](docs/architecture/chat.md). |
 | `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` | API, Docker | — | Object storage credentials. Locally they also create the RustFS user. Uploads (trip photos) are disabled when unset. |
 | `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_USE_SSL`, `STORAGE_PUBLIC_BASE_URL` | API | dev: `localhost:9000`, `viaco-media` | Any S3-compatible storage (AWS S3, Cloudflare R2, GCS interop, …). `STORAGE_PUBLIC_BASE_URL` is where public objects are served, e.g. a CDN. |
 | `POSTGRES_PORT`, `GRAFANA_PORT`, `OTLP_GRPC_PORT`, `OTLP_HTTP_PORT`, `STORAGE_PORT`, `STORAGE_CONSOLE_PORT` | Docker | `5432`, `3001`, `4317`, `4318`, `9000`, `9001` | Host ports for `make infra-up`. Change them if another project uses them. |
@@ -220,12 +221,16 @@ The full contract (request/response schemas, errors, auth) is [`api-spec/openapi
 | `GET /v1/trips/:id` | — | One trip with its stops and itinerary |
 | `POST /v1/trips` | Session | Host a route ("Publish Live on Radar"). Returns `201` + `Location` |
 | `POST /v1/uploads` | Session | Presigned URL to upload a file (trip cover photo) straight to object storage |
+| `PUT /v1/trips/:id` | Session (host) | Edit an open trip; the crew is told what changed. After departure only text, photo, later stops and the end date |
 | `DELETE /v1/trips/:id` | Session (host) | Cancel a published trip |
 | `GET /v1/me/trips` | Session | The signed-in user's hosted trips |
+| `GET /v1/trips/:id/membership` · `POST /v1/trips/:id/join-requests` | Session | My status on a trip; ask to join with a message |
+| `…/join-requests`, `…/members` | Session | Approve or decline requests, list the crew, leave or remove |
+| `/v1/chat/…` | Session | Crew and host conversations, and the live event stream ([chat.md](docs/architecture/chat.md)) |
 | `GET /v1/users/:id` | — | A traveler's public profile: trail, city passport, rank, badges, wishlist |
 | `GET /v1/me/profile` · `PUT /v1/me/profile` | Session | Read or edit your own profile |
 | `PUT /v1/me/wishlist` | Session | Replace "where I want to go next" |
-| `PUT /v1/me/trips/:id/visibility` | Session (host) | Hide or show a trip on your public profile |
+| `PUT /v1/me/trips/:id/visibility` | Session (host or member) | Hide or show a trip on your public profile |
 | `POST /v1/me/postcards` · `DELETE /v1/me/postcards/:id` | Session | Photos from stamped cities (at most 1 MiB each, 3 per city) |
 | `POST /v1/postcards/:id/report` | Session | Report a photo; 3 reports hide it |
 | `GET /v1/map/routes?days=90` | — | Live map: trips departing in the next `days` (1–365), aggregated into city-to-city legs (one per hop between consecutive stops) |
@@ -258,7 +263,7 @@ Cover photos: `POST /v1/uploads` with `{"purpose": "trip_cover", "content_type":
 `PUT` the file to the returned `upload_url` with its `headers`, then send the returned `key` as `cover_image_key`.
 The database stores the key; responses return `cover_image_url` built from `STORAGE_PUBLIC_BASE_URL`.
 
-Schema: `apps/api/db/migrations/`: `000001` auth, `000002` trips (`cities`, `trips`, `trip_stops` for the route in travel order, `trip_itinerary_items`; cover images are stored as upload keys), `000003` profiles (`user_profiles`, `user_wishlist_cities`, `user_hidden_trips`), `000004` postcards (`user_postcards`, `postcard_reports`). Ranks, badges and the city passport are not stored: they are computed from ended hosted trips when a profile is read.
+Schema: `apps/api/db/migrations/`: `000001` auth, `000002` trips (`cities`, `trips`, `trip_stops` for the route in travel order, `trip_itinerary_items`; cover images are stored as upload keys), `000003` profiles (`user_profiles`, `user_wishlist_cities`, `user_hidden_trips`), `000004` postcards (`user_postcards`, `postcard_reports`), `000005` membership and chat (`trip_memberships`, `chat_*`, `trips.closes_at`), `000006` crew notices (`chat_messages.kind`). Ranks, badges and the city passport are not stored: they are computed from ended hosted and joined trips when a profile is read.
 City rows are reference data from [GeoNames](https://www.geonames.org/) (CC BY 4.0), not migrations: `make sync-cities` loads them. See [docs/architecture/cities.md](docs/architecture/cities.md).
 
 Example: `API_PORT=9000 make dev-api`

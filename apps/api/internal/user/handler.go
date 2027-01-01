@@ -18,9 +18,9 @@ import (
 // maxProfileTrips bounds the trips read for one profile.
 const maxProfileTrips = 1000
 
-// Trips reads a user's hosted trips (implemented by trip.PostgresStore).
+// Trips reads the trips a user hosts or joined (implemented by trip.PostgresStore).
 type Trips interface {
-	ListHostTrips(ctx context.Context, hostID string, limit int) ([]trip.Trip, error)
+	ListTravelerTrips(ctx context.Context, userID string, limit int) ([]trip.Trip, error)
 }
 
 // Handler serves the profile endpoints.
@@ -50,6 +50,7 @@ func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc)
 
 // GetPublicProfile returns what anyone may see of a traveler: no email, and
 // no hidden, cancelled or in-progress trips (nobody learns where they are now).
+// Joined trips appear only once completed, because a trip's crew is private.
 func (h *Handler) GetPublicProfile(c *echo.Context) error {
 	return h.respond(c, c.Param("id"), false)
 }
@@ -81,7 +82,7 @@ func (h *Handler) profile(ctx context.Context, userID string, own bool) (Profile
 	if err != nil {
 		return Profile{}, err
 	}
-	trips, err := h.trips.ListHostTrips(ctx, account.ID, maxProfileTrips)
+	trips, err := h.trips.ListTravelerTrips(ctx, account.ID, maxProfileTrips)
 	if err != nil {
 		return Profile{}, err
 	}
@@ -98,7 +99,7 @@ func (h *Handler) profile(ctx context.Context, userID string, own bool) (Profile
 	})
 
 	today := trip.NewDate(h.now().UTC())
-	p := Profile{Account: account, Wishlist: wishlist, Trips: []TripSummary{}, Achievements: achievements(trips, today)}
+	p := Profile{Account: account, Wishlist: wishlist, Trips: []TripSummary{}, Achievements: achievements(trips, today, account.ID)}
 	if p.Wishlist == nil {
 		p.Wishlist = []WishlistCity{}
 	}
@@ -116,7 +117,8 @@ func (h *Handler) profile(ctx context.Context, userID string, own bool) (Profile
 	}
 	for _, t := range trips {
 		state := stateOf(t, today)
-		if !own && (state == TripCancelled || state == TripOngoing) {
+		hosted := t.Host.ID == account.ID
+		if !own && (state == TripCancelled || state == TripOngoing || (!hosted && state != TripCompleted)) {
 			continue
 		}
 		cities := make([]trip.City, len(t.Stops))
@@ -124,7 +126,7 @@ func (h *Handler) profile(ctx context.Context, userID string, own bool) (Profile
 			cities[i] = s.City
 		}
 		p.Trips = append(p.Trips, TripSummary{
-			ID: t.ID, State: state, DepartureDate: t.DepartureDate, EndDate: t.EndDate,
+			ID: t.ID, Hosted: hosted, State: state, DepartureDate: t.DepartureDate, EndDate: t.EndDate,
 			Cities: cities, Hidden: hidden[t.ID],
 		})
 	}

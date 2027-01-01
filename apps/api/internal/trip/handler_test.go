@@ -13,6 +13,7 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/internal/auth"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/config"
 	"github.com/Assbomber/Viaco/apps/api/internal/upload"
+	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
 )
 
@@ -46,6 +47,7 @@ type fakeStore struct {
 	lastSearch   SearchFilter
 	lastCalendar CalendarFilter
 	cancelled    map[string]bool
+	announced    []string
 	// last city search
 	searchKey   string
 	searchLimit int
@@ -135,6 +137,8 @@ func (f fakeCovers) VerifyTripCover(_ context.Context, _ string, key string) err
 
 func (fakeCovers) URL(key string) string { return "https://cdn.test/" + key }
 
+func (fakeCovers) Delete(context.Context, string) error { return nil }
+
 func newTestServer(store *fakeStore) *echo.Echo {
 	return newTestServerWithCovers(store, nil)
 }
@@ -142,10 +146,22 @@ func newTestServer(store *fakeStore) *echo.Echo {
 func newTestServerWithCovers(store *fakeStore, covers CoverImages) *echo.Echo {
 	e := echo.New()
 	authHandler := auth.NewHandler(fakeAuthStore{}, nil, config.AuthConfig{CookieName: "viaco_session"}, "")
-	h := NewHandler(store, covers)
+	h := NewHandler(store, covers, store)
 	h.now = func() time.Time { return time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC) }
 	h.RegisterRoutes(e.Group("/v1"), authHandler.RequireAuth)
 	return e
+}
+
+// TripChanged records the announcement, so that fakeStore can stand in for the
+// crew.
+func (s *fakeStore) TripChanged(_ context.Context, id string) {
+	s.announced = append(s.announced, id)
+}
+
+func (s *fakeStore) PostUpdate(context.Context, pgx.Tx, string, string, string) error { return nil }
+
+func (s *fakeStore) UpdateTrip(context.Context, string, string, UpdateTripInput, Date, PostNotice) (Updated, error) {
+	return Updated{}, ErrNotFound
 }
 
 func do(e *echo.Echo, method, path, token, body string) *httptest.ResponseRecorder {
@@ -309,7 +325,8 @@ func TestGetTripNotFound(t *testing.T) {
 }
 
 func TestCancelTrip(t *testing.T) {
-	e := newTestServer(&fakeStore{cancelled: map[string]bool{}})
+	store := &fakeStore{cancelled: map[string]bool{}}
+	e := newTestServer(store)
 	steps := []struct {
 		token  string
 		id     string
@@ -325,6 +342,10 @@ func TestCancelTrip(t *testing.T) {
 		if rec := do(e, http.MethodDelete, "/v1/trips/"+s.id, s.token, ""); rec.Code != s.status {
 			t.Fatalf("step %d: expected %d, got %d: %s", i, s.status, rec.Code, rec.Body)
 		}
+	}
+	// Only the successful cancellation is announced.
+	if len(store.announced) != 1 || store.announced[0] != tripID {
+		t.Fatalf("announced %v", store.announced)
 	}
 }
 

@@ -7,6 +7,8 @@ export type Pace = "" | "relaxed" | "balanced" | "packed";
 
 export interface ProfileTrip {
   id: string;
+  /** False when the traveler joined as crew. */
+  hosted: boolean;
   state: TripState;
   /** YYYY-MM-DD */
   departure_date: string;

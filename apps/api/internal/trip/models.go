@@ -21,7 +21,7 @@ var (
 	// ErrForbidden is returned when a user acts on a trip they do not host.
 	ErrForbidden = errors.New("not the host of this trip")
 	// ErrNotCancellable is returned when cancelling a trip that is not published.
-	ErrNotCancellable = errors.New("only published trips can be cancelled")
+	ErrNotCancellable = errors.New("only published trips that have not ended can be cancelled")
 )
 
 // UnknownCityError is returned by the store when a referenced city does not exist.
@@ -91,6 +91,8 @@ type Trip struct {
 	PublishedAt      *time.Time      `json:"published_at"`
 	CreatedAt        time.Time       `json:"created_at"`
 	UpdatedAt        time.Time       `json:"updated_at"`
+	// ClosesAt is when the trip becomes read-only and its chat unavailable.
+	ClosesAt time.Time `json:"closes_at"`
 }
 
 // fillDerived sets the fields computed from stored columns.

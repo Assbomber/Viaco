@@ -7,7 +7,7 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/internal/trip"
 )
 
-// Achievements are computed from the trips a user hosted that have ended.
+// Achievements are computed from the trips a user hosted or joined that have ended.
 // Upcoming and cancelled trips earn nothing, so publishing alone can't level up.
 type Achievements struct {
 	Stats    Stats   `json:"stats"`
@@ -53,13 +53,14 @@ var ranks = []struct {
 	trips int
 }{{"Scout", 0}, {"Voyager", 3}, {"Pathfinder", 8}, {"Trailblazer", 15}}
 
-// achievements computes what trips (a user's hosted trips) have earned.
-func achievements(trips []trip.Trip, today trip.Date) Achievements {
+// achievements computes what trips (those userID hosted or joined) have earned.
+func achievements(trips []trip.Trip, today trip.Date, userID string) Achievements {
 	var (
 		a          = Achievements{Passport: []Stamp{}}
 		distance   float64
 		longest    int // most cities after the origin on one trip
-		cancelled  int
+		cancelled  int // trips the user hosted and cancelled
+		hostedDone int
 		routes     = map[string]int{}
 		regions    = map[string]bool{}
 		stampIndex = map[string]int{}
@@ -69,8 +70,13 @@ func achievements(trips []trip.Trip, today trip.Date) Achievements {
 		switch stateOf(t, today) {
 		case TripCompleted:
 			done = append(done, t)
+			if t.Host.ID == userID {
+				hostedDone++
+			}
 		case TripCancelled:
-			cancelled++
+			if t.Host.ID == userID {
+				cancelled++
+			}
 		}
 	}
 	slices.SortStableFunc(done, func(x, y trip.Trip) int { return x.DepartureDate.Compare(y.DepartureDate.Time) })
@@ -117,7 +123,7 @@ func achievements(trips []trip.Trip, today trip.Date) Achievements {
 	for _, n := range routes {
 		mostRepeated = max(mostRepeated, n)
 	}
-	goodHost := a.Stats.Trips
+	goodHost := hostedDone
 	if cancelled > 0 {
 		goodHost = 0
 	}
@@ -125,7 +131,7 @@ func achievements(trips []trip.Trip, today trip.Date) Achievements {
 		return Badge{ID: id, Name: name, Description: description, Progress: min(progress, target), Target: target}
 	}
 	a.Badges = []Badge{
-		badge("first_route", "First Route", "Complete your first hosted trip", a.Stats.Trips, 1),
+		badge("first_route", "First Route", "Complete your first trip", a.Stats.Trips, 1),
 		badge("multi_stop", "Stop Collector", "Complete a trip with 3 or more destinations", longest, 3),
 		badge("road_regular", "Road Regular", "Complete the same route 3 times", mostRepeated, 3),
 		badge("good_host", "Good Host", "Complete 5 trips without ever cancelling", goodHost, 5),

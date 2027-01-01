@@ -9,6 +9,9 @@ export type SessionState =
   | { status: "authenticated"; user: AuthUser }
   | { status: "anonymous"; user: null };
 
+/** Fired on `window` after signing out, so every part of the page forgets the user. */
+const SIGNED_OUT_EVENT = "viaco:signed-out";
+
 /**
  * Loads the signed-in user once on mount. If the API is unreachable the
  * visitor is treated as signed out, so the page never blocks on auth.
@@ -29,11 +32,17 @@ export function useSession() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const forget = () => setSession({ status: "anonymous", user: null });
+    window.addEventListener(SIGNED_OUT_EVENT, forget);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, forget);
+  }, []);
+
   const signOut = useCallback(async () => {
     setSigningOut(true);
     try {
       await logout();
-      setSession({ status: "anonymous", user: null });
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     } finally {
       setSigningOut(false);
     }

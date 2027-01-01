@@ -211,7 +211,7 @@ export function ProfileView({ profile, own, reload }: { profile: Profile; own: b
               <path d="M12 38C60 -6 108 66 156 22s58-6 72-10" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="2 8" strokeLinecap="round" />
               <circle cx="12" cy="38" r="5" fill="currentColor" />
             </svg>
-            <p className={`${hand.className} mt-3 text-2xl text-fg-muted`}>The first line appears when a hosted trip ends.</p>
+            <p className={`${hand.className} mt-3 text-2xl text-fg-muted`}>The first line appears when a trip ends.</p>
           </div>
         )}
       </Section>
@@ -251,6 +251,7 @@ export function ProfileView({ profile, own, reload }: { profile: Profile; own: b
                 <Link href={`/trips/${trip.id}`} className="group min-w-0 flex-1 px-4 py-3">
                   <span className={labelClass}>
                     {trip.state}
+                    {trip.hosted ? "" : " · joined"}
                     {trip.hidden ? " · hidden" : ""}
                   </span>
                   <ol className="mt-1 flex flex-wrap items-center gap-y-1">

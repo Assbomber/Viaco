@@ -8,14 +8,14 @@ linked doc for the area you are changing.
 Viaco is a social travel platform: people host multi-stop trips, others search
 for them, and published trips show as routes on a live world map.
 
-Working today: Google login, hosting and cancelling trips, city and trip search,
-the live map, traveler profiles (wishlist, badges, postcards) and photo uploads.
+Working today: Google login, hosting, editing and cancelling trips, city and trip search,
+the live map, traveler profiles (wishlist, badges, postcards), photo uploads,
+join requests and trip chat.
 
 Not built yet:
 
-- Joining a trip, chat, events, reviews and notifications. The matching packages
-  in `apps/api/internal/` (`membership`, `chat`, `event`, `review`,
-  `notification`) hold only a `doc.go`.
+- Events, reviews and notifications. The matching packages in
+  `apps/api/internal/` (`event`, `review`, `notification`) hold only a `doc.go`.
 - `GET /v1/home` and `GET /v1/stats/live`. The homepage stats use mock data; keep
   `NEXT_PUBLIC_HOME_LIVE_DATA=false`.
 
@@ -35,11 +35,12 @@ Not built yet:
 
 - `cmd/api`: HTTP server. Routes are wired in `cmd/api/server.go`; public API
   routes live under `/v1`, login routes under `/auth`.
-- `cmd/worker`: rebuilds map snapshots and reconciles derived tables.
+- `cmd/worker`: rebuilds map snapshots, reconciles derived tables and deletes
+  closed trips' chats.
 - `cmd/sync-cities`: loads the city catalog from GeoNames.
 - `internal/<domain>/`: usually `handler.go` (HTTP), `store.go` (SQL behind a
   `Store` interface), `models.go`, and tests beside them. Main domains: `auth`,
-  `trip`, `user`, `mapfeed`, `upload`, `projection`.
+  `trip`, `membership`, `chat`, `user`, `mapfeed`, `upload`, `projection`.
 - `internal/platform/`: config, database, HTTP helpers (`httpx`), storage,
   telemetry.
 - `db/migrations/`: numbered SQL, applied when the API starts.
@@ -48,7 +49,8 @@ Not built yet:
 ### Web (`apps/web/src`)
 
 - `app/`: routes only. Groups: `(marketing)` and `(main)` (map, search).
-- `features/<name>/`: the feature code (`auth`, `home`, `map`, `profile`, `trips`).
+- `features/<name>/`: the feature code (`auth`, `chat`, `home`, `map`,
+  `membership`, `profile`, `trips`).
 - `components/`, `hooks/`, `lib/`: shared code. Import with the `@/` alias.
 
 ## Commands
@@ -63,7 +65,7 @@ or `pnpm` directly, run `eval "$(make env)"` first.
 | `make sync-cities` | Load cities; city pickers are empty without it |
 | `make dev` | Web on `:3000` and API on `:8080` (`make dev-worker` is separate) |
 | `make lint test build` | Run before opening a PR |
-| `make test-db` | Trip, profile and projection integration tests (needs `.env` and `make infra-up`) |
+| `make test-db` | Trip, membership, chat and projection integration tests (needs `.env` and `make infra-up`) |
 | `make test-storage` | Storage integration tests (same requirements) |
 
 `make test` covers Go unit tests only. Tests behind the `integration` build tag
@@ -218,7 +220,8 @@ requirement is incomplete and must be fixed before you report it as done.
 - Never commit `.env` or secrets. Add new variables to `.env.example` and the
   README.
 - A push to `main` that touches `apps/api/` deploys the API to production, and
-  its migrations run on startup. The deploy does not ship the worker.
+  its migrations run on startup. The worker ships too once it is set up on the
+  server ([chat.md](docs/architecture/chat.md)).
 
 ## Further reading
 
@@ -227,5 +230,6 @@ requirement is incomplete and must be fixed before you report it as done.
 | Setup, configuration, troubleshooting | [README.md](README.md) |
 | Live map and basemap | [map.md](docs/architecture/map.md) |
 | City catalog and search | [cities.md](docs/architecture/cities.md) |
+| Join requests and trip chat | [chat.md](docs/architecture/chat.md) |
 | Uploads and object storage | [storage.md](docs/architecture/storage.md) |
 | URL state | [url-state.md](docs/architecture/url-state.md) |

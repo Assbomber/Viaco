@@ -119,9 +119,10 @@ const (
 	TripCancelled TripState = "cancelled"
 )
 
-// TripSummary is a hosted trip as listed on a profile.
+// TripSummary is a hosted or joined trip as listed on a profile.
 type TripSummary struct {
 	ID            string      `json:"id"`
+	Hosted        bool        `json:"hosted"` // false: joined as crew
 	State         TripState   `json:"state"`
 	DepartureDate trip.Date   `json:"departure_date"`
 	EndDate       trip.Date   `json:"end_date"`

@@ -146,13 +146,16 @@ func (s *PostgresStore) HiddenTrips(ctx context.Context, userID string) (map[str
 	return hidden, nil
 }
 
-// SetTripHidden hides or shows one of the user's own trips on their public profile.
+// SetTripHidden hides or shows a trip the user hosts or joined on their public profile.
 func (s *PostgresStore) SetTripHidden(ctx context.Context, userID, tripID string, hidden bool) error {
 	if uuid.Validate(tripID) != nil {
 		return ErrNotFound
 	}
 	var own bool
-	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM trips WHERE id = $1 AND host_id = $2)`,
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM trips WHERE id = $1 AND host_id = $2
+			UNION ALL
+			SELECT 1 FROM trip_memberships WHERE trip_id = $1 AND user_id = $2 AND status = 'approved')`,
 		tripID, userID).Scan(&own); err != nil {
 		return fmt.Errorf("check trip owner: %w", err)
 	}

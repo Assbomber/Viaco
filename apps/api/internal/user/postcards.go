@@ -92,11 +92,11 @@ func (h *Handler) AddPostcard(c *echo.Context) error {
 		return httpx.ValidationFailed(c, map[string]string{"caption": "must be at most 140 characters"})
 	}
 
-	trips, err := h.trips.ListHostTrips(ctx, u.ID, maxProfileTrips)
+	trips, err := h.trips.ListTravelerTrips(ctx, u.ID, maxProfileTrips)
 	if err != nil {
 		return h.saved(c, err, "")
 	}
-	passport := achievements(trips, trip.NewDate(h.now().UTC())).Passport
+	passport := achievements(trips, trip.NewDate(h.now().UTC()), u.ID).Passport
 	if !slices.ContainsFunc(passport, func(s Stamp) bool { return s.City.ID == in.CityID }) {
 		return httpx.ValidationFailed(c, map[string]string{"city_id": "is not stamped in your passport yet"})
 	}

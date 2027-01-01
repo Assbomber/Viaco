@@ -10,6 +10,7 @@ import (
 
 	"github.com/Assbomber/Viaco/apps/api/db"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/database"
+	"github.com/Assbomber/Viaco/apps/api/internal/platform/database/dbtest"
 	"github.com/Assbomber/Viaco/apps/api/internal/trip"
 	"github.com/Assbomber/Viaco/apps/api/internal/user"
 )
@@ -17,7 +18,7 @@ import (
 // The profile store lives here to share the scratch database helpers.
 func TestIntegrationProfile(t *testing.T) {
 	ctx := context.Background()
-	pool := scratchDB(t, ctx)
+	pool := dbtest.Scratch(t, ctx)
 	if err := database.Migrate(ctx, pool, db.Migrations); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

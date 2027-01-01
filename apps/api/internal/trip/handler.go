@@ -12,6 +12,7 @@ import (
 	"github.com/Assbomber/Viaco/apps/api/internal/auth"
 	"github.com/Assbomber/Viaco/apps/api/internal/platform/httpx"
 	"github.com/Assbomber/Viaco/apps/api/internal/upload"
+	"github.com/jackc/pgx/v5"
 	"github.com/labstack/echo/v5"
 )
 
@@ -28,19 +29,30 @@ type CoverImages interface {
 	// (see upload.ErrInvalidKey) when key is not a valid upload of userID's.
 	VerifyTripCover(ctx context.Context, userID, key string) error
 	URL(key string) string
+	Delete(ctx context.Context, key string) error
+}
+
+// Crew tells a trip's crew and pending travelers about changes (implemented by
+// chat.TripNotices).
+type Crew interface {
+	// PostUpdate writes a notice to the crew chat inside tx.
+	PostUpdate(ctx context.Context, tx pgx.Tx, tripID, hostID, body string) error
+	// TripChanged makes open pages reload, after a change is committed.
+	TripChanged(ctx context.Context, tripID string)
 }
 
 // Handler serves the trip HTTP endpoints.
 type Handler struct {
 	store  Store
 	covers CoverImages // nil when uploads are not configured
+	crew   Crew
 	now    func() time.Time
 }
 
 // NewHandler wires the trip HTTP handlers with their store. covers may be nil,
 // in which case trips cannot have cover images.
-func NewHandler(store Store, covers CoverImages) *Handler {
-	return &Handler{store: store, covers: covers, now: time.Now}
+func NewHandler(store Store, covers CoverImages, crew Crew) *Handler {
+	return &Handler{store: store, covers: covers, crew: crew, now: time.Now}
 }
 
 // present fills fields derived from other services before a trip is returned.
@@ -67,6 +79,7 @@ func (h *Handler) RegisterRoutes(g *echo.Group, requireAuth echo.MiddlewareFunc)
 	g.GET("/trips/calendar", h.SearchCalendar)
 	g.POST("/trips", h.CreateTrip, requireAuth)
 	g.GET("/trips/:id", h.GetTrip)
+	g.PUT("/trips/:id", h.UpdateTrip, requireAuth)
 	g.DELETE("/trips/:id", h.CancelTrip, requireAuth)
 	g.GET("/me/trips", h.ListMyTrips, requireAuth)
 }
@@ -130,16 +143,8 @@ func (h *Handler) CreateTrip(c *echo.Context) error {
 		return httpx.ValidationFailed(c, fields)
 	}
 	if in.CoverImageKey != nil {
-		if h.covers == nil {
-			return httpx.ValidationFailed(c, map[string]string{"cover_image_key": "image uploads are not available"})
-		}
-		if err := h.covers.VerifyTripCover(ctx, user.ID, *in.CoverImageKey); err != nil {
-			var invalid *upload.ErrInvalidKey
-			if errors.As(err, &invalid) {
-				return httpx.ValidationFailed(c, map[string]string{"cover_image_key": invalid.Reason})
-			}
-			slog.ErrorContext(ctx, "verify cover image", "err", err, "user_id", user.ID)
-			return httpx.Error(c, http.StatusInternalServerError, "failed to create trip")
+		if ok, err := h.verifyCover(c, user.ID, *in.CoverImageKey); !ok {
+			return err
 		}
 	}
 
@@ -156,6 +161,77 @@ func (h *Handler) CreateTrip(c *echo.Context) error {
 	h.present(&t)
 	c.Response().Header().Set(echo.HeaderLocation, "/v1/trips/"+t.ID)
 	return c.JSON(http.StatusCreated, t)
+}
+
+// verifyCover checks that key is a cover uploaded by userID. When it isn't, ok
+// is false and the response has been written; return err from the handler.
+func (h *Handler) verifyCover(c *echo.Context, userID, key string) (ok bool, err error) {
+	ctx := c.Request().Context()
+	if h.covers == nil {
+		return false, httpx.ValidationFailed(c, map[string]string{"cover_image_key": "image uploads are not available"})
+	}
+	if err := h.covers.VerifyTripCover(ctx, userID, key); err != nil {
+		var invalid *upload.ErrInvalidKey
+		if errors.As(err, &invalid) {
+			return false, httpx.ValidationFailed(c, map[string]string{"cover_image_key": invalid.Reason})
+		}
+		slog.ErrorContext(ctx, "verify cover image", "err", err, "user_id", userID)
+		return false, httpx.Error(c, http.StatusInternalServerError, "failed to check the cover image")
+	}
+	return true, nil
+}
+
+// UpdateTrip edits one of the signed-in user's open trips and tells the crew.
+func (h *Handler) UpdateTrip(c *echo.Context) error {
+	ctx := c.Request().Context()
+	user, ok := auth.CurrentUser(c)
+	if !ok {
+		return httpx.Error(c, http.StatusUnauthorized, "unauthorized")
+	}
+	var in UpdateTripInput
+	if ok, err := httpx.Decode(c, &in); !ok {
+		return err
+	}
+	in.Normalize()
+	if in.KeepCoverImage {
+		in.CoverImageKey = nil // the current key is used instead
+	} else if in.CoverImageKey != nil {
+		if ok, err := h.verifyCover(c, user.ID, *in.CoverImageKey); !ok {
+			return err
+		}
+	}
+
+	id := c.Param("id")
+	res, err := h.store.UpdateTrip(ctx, id, user.ID, in, h.today(), h.crew.PostUpdate)
+	var invalid *InvalidError
+	var unknown *UnknownCityError
+	switch {
+	case errors.As(err, &invalid):
+		return httpx.ValidationFailed(c, invalid.Fields)
+	case errors.As(err, &unknown):
+		return httpx.ValidationFailed(c, map[string]string{unknown.Field: "is not a known city"})
+	case errors.Is(err, ErrNotFound):
+		return httpx.Error(c, http.StatusNotFound, "trip not found")
+	case errors.Is(err, ErrForbidden):
+		return httpx.Error(c, http.StatusForbidden, err.Error())
+	case errors.Is(err, ErrNotEditable):
+		return httpx.Error(c, http.StatusConflict, err.Error())
+	case err != nil:
+		slog.ErrorContext(ctx, "update trip", "err", err, "user_id", user.ID)
+		return httpx.Error(c, http.StatusInternalServerError, "failed to update trip")
+	}
+
+	if res.Changed {
+		h.crew.TripChanged(ctx, id)
+	}
+	if res.ReplacedCoverKey != nil && h.covers != nil {
+		// Best effort: a leftover file is harmless, a failed edit is not.
+		if err := h.covers.Delete(context.WithoutCancel(ctx), *res.ReplacedCoverKey); err != nil {
+			slog.ErrorContext(ctx, "delete replaced cover image", "err", err, "trip_id", id)
+		}
+	}
+	h.present(&res.Trip)
+	return c.JSON(http.StatusOK, res.Trip)
 }
 
 // GetTrip returns one trip with its itinerary.
@@ -459,6 +535,7 @@ func (h *Handler) CancelTrip(c *echo.Context) error {
 	err := h.store.CancelTrip(ctx, c.Param("id"), user.ID)
 	switch {
 	case err == nil:
+		h.crew.TripChanged(ctx, c.Param("id"))
 		return c.NoContent(http.StatusNoContent)
 	case errors.Is(err, ErrNotFound):
 		return httpx.Error(c, http.StatusNotFound, "trip not found")

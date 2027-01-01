@@ -2,22 +2,41 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { buildMapUrl } from "@/features/map/lib/mapUrl";
 import { ToastBanner } from "@/components/ui/ToastBanner";
 import { useSession } from "@/features/auth/hooks/useSession";
+import { CampfireDock } from "@/features/chat/components/CampfireDock";
+import { ChatPanel } from "@/features/chat/components/ChatPanel";
+import { useConversations } from "@/features/chat/hooks/useConversations";
+import { useChatSignals } from "@/features/chat/hooks/useLiveResource";
+import { chatUrlSchema, tripChatUrl } from "@/features/chat/lib/chatUrl";
+import { CrewSection } from "@/features/membership/components/CrewSection";
+import { JoinAction } from "@/features/membership/components/JoinAction";
+import { RequestDialog } from "@/features/membership/components/RequestDialog";
+import { useTripCrew } from "@/features/membership/hooks/useTripCrew";
 import { ApiError } from "@/lib/api/client";
+import { readUrlState } from "@/lib/urlState";
 import { getTrip } from "../api";
 import { formatMinorUnits } from "../lib/money";
 import { formatShortDate } from "../lib/tripDates";
 import type { City, Trip } from "../types";
+import { HostControls } from "./HostControls";
 
 const TOAST_MS = 4000;
 
 type LoadState =
   | { status: "loading" }
-  | { status: "ready"; trip: Trip }
+  | { status: "ready"; trip: Trip; closed: ClosedReason | null }
   | { status: "error"; notFound: boolean };
+
+/** Why a trip is read-only. */
+type ClosedReason = "Trip cancelled" | "Trip ended";
+
+function closedReason(trip: Trip): ClosedReason | null {
+  if (trip.status === "cancelled") return "Trip cancelled";
+  return Date.parse(trip.closes_at) <= Date.now() ? "Trip ended" : null;
+}
 
 /** A content card of the page. */
 const cardClass = "rounded-2xl border border-line bg-raised p-5 sm:p-6";
@@ -45,12 +64,18 @@ export function TripDetailPage() {
   const [toast, setToast] = useState<string | null>(null);
   // Just published from /host: say so once, then drop the flag so a reload doesn't repeat it.
   const justPublished = useRef(searchParams.get("published") === "1");
+  // Bumped to fetch the trip again, e.g. when its seats change.
+  const [revision, setRevision] = useState(0);
+  const reloadTrip = useCallback(() => setRevision((n) => n + 1), []);
+  useChatSignals(session.status === "authenticated", (signal) => {
+    if (signal.type === "resync" || (signal.type === "membership" && signal.trip_id === id)) reloadTrip();
+  });
 
   useEffect(() => {
     const controller = new AbortController();
     getTrip(id, controller.signal)
       .then((trip) => {
-        setLoaded({ id, state: { status: "ready", trip } });
+        setLoaded({ id, state: { status: "ready", trip, closed: closedReason(trip) } });
         if (justPublished.current) {
           justPublished.current = false;
           setToast(`Live on the radar: ${trip.origin.name} → ${trip.destination.name}`);
@@ -60,10 +85,13 @@ export function TripDetailPage() {
       .catch((err) => {
         if (controller.signal.aborted) return;
         const notFound = err instanceof ApiError && (err.status === 404 || err.status === 400);
-        setLoaded({ id, state: { status: "error", notFound } });
+        // A failed refresh keeps the trip on screen.
+        setLoaded((prev) =>
+          prev?.id === id && prev.state.status === "ready" ? prev : { id, state: { status: "error", notFound } }
+        );
       });
     return () => controller.abort();
-  }, [id, router]);
+  }, [id, router, revision]);
 
   useEffect(() => {
     if (!toast) return;
@@ -91,7 +119,7 @@ export function TripDetailPage() {
   };
 
   const trip = state.status === "ready" ? state.trip : null;
-  const isHost = Boolean(trip && session.status === "authenticated" && session.user.id === trip.host.id);
+  const userId = session.status === "authenticated" ? session.user.id : null;
 
   return (
     <div className={`surface-flat mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 lg:px-8 lg:pb-16 ${trip ? "pb-32" : "pb-16"}`}>
@@ -122,7 +150,15 @@ export function TripDetailPage() {
         ) : state.status === "error" ? (
           <TripUnavailable notFound={state.notFound} />
         ) : (
-          <TripDetails trip={state.trip} isHost={isHost} onShare={() => void share(state.trip)} />
+          <TripDetails
+            key={state.trip.id}
+            trip={state.trip}
+            closed={state.closed}
+            userId={userId}
+            onShare={() => void share(state.trip)}
+            onChanged={reloadTrip}
+            onError={setToast}
+          />
         )}
       </div>
       <ToastBanner message={toast} />
@@ -130,7 +166,38 @@ export function TripDetailPage() {
   );
 }
 
-function TripDetails({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; onShare: () => void }) {
+interface TripDetailsProps {
+  trip: Trip;
+  closed: ClosedReason | null;
+  /** Null while signed out. */
+  userId: string | null;
+  onShare: () => void;
+  onChanged: () => void;
+  onError: (message: string) => void;
+}
+
+function TripDetails({ trip, closed, userId, onShare, onChanged, onError }: TripDetailsProps) {
+  const isHost = userId === trip.host.id;
+  // A closed trip is read-only: nothing about its crew or chat is loaded or offered.
+  const actorId = closed ? null : userId;
+  const crewState = useTripCrew(trip.id, actorId, onChanged, onError);
+  const { conversations, loading: chatLoading } = useConversations(actorId, trip.id);
+  const router = useRouter();
+  const openChatId = readUrlState(chatUrlSchema, useSearchParams()).chat;
+  const setOpenChat = (conversationId: string | null) => router.replace(tripChatUrl(trip.id, conversationId), { scroll: false });
+  const [requesting, setRequesting] = useState(false);
+  const crewChat = conversations.find((c) => c.kind === "crew");
+  const joinAction = closed ? null : (
+    <JoinAction
+      tripId={trip.id}
+      seatsAvailable={trip.seats_available}
+      signedIn={userId !== null}
+      state={crewState}
+      conversations={conversations}
+      onRequest={() => setRequesting(true)}
+      onOpenChat={setOpenChat}
+    />
+  );
   const itinerary = trip.itinerary ?? [];
   const stopsOnTheWay = Math.max(0, trip.stops.length - 2);
   const dateRange =
@@ -140,7 +207,7 @@ function TripDetails({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; o
 
   return (
     <article aria-labelledby="trip-title">
-      <TripHero trip={trip} isHost={isHost} dateRange={dateRange} stopsOnTheWay={stopsOnTheWay} />
+      <TripHero trip={trip} isHost={isHost} closed={closed} dateRange={dateRange} stopsOnTheWay={stopsOnTheWay} />
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="order-2 min-w-0 space-y-6 lg:order-none">
@@ -156,6 +223,18 @@ function TripDetails({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; o
               {trip.duration_days} {trip.duration_days === 1 ? "day" : "days"}
             </Fact>
           </dl>
+
+          {isHost && !closed ? <HostControls trip={trip} onCancelled={onChanged} /> : null}
+
+          {actorId ? (
+            <CrewSection
+              tripId={trip.id}
+              seatsAvailable={trip.seats_available}
+              state={crewState}
+              userId={actorId}
+              onOpenChat={setOpenChat}
+            />
+          ) : null}
 
           <section aria-labelledby="trip-route" className={cardClass}>
             <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -234,49 +313,72 @@ function TripDetails({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; o
 
         <aside aria-label="Price and seats" className="order-1 lg:order-none">
           <div className="lg:sticky lg:top-24">
-            <PriceCard trip={trip} isHost={isHost} onShare={onShare} />
+            <PriceCard trip={trip} isHost={isHost} closed={closed} joinAction={joinAction} onShare={onShare} />
           </div>
         </aside>
       </div>
 
-      {/* Phones and tablets: price and the main action stay in reach. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-tint/[0.08] bg-canvas/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
-        <div className="mx-auto flex max-w-3xl items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-base font-extrabold text-fg">
-              {formatMinorUnits(trip.cost_per_seat_minor, trip.currency)}
-              <span className="text-xs font-semibold text-fg-muted"> /seat</span>
-            </p>
-            <p className="text-[11px] text-fg-muted">
-              {trip.seats_available} of {trip.open_seats} seats open
-            </p>
-          </div>
-          {isHost ? (
-            <button type="button" onClick={onShare} className="btn btn-primary shrink-0 px-5 py-2.5 text-sm font-bold">
-              Share route
-            </button>
-          ) : (
-            <div className="flex shrink-0 flex-col items-end">
-              <button type="button" disabled aria-describedby="join-coming-soon-bar" className="btn btn-primary px-5 py-2.5 text-sm font-bold">
-                {trip.seats_available > 0 ? "Request to Join" : "Route Full"}
-              </button>
-              <span id="join-coming-soon-bar" className="mt-0.5 text-[10px] text-fg-subtle">
-                Join requests coming soon
-              </span>
+      {/* The bottom of the screen: the crew dock once there is a crew, else the price bar on phones and tablets. */}
+      {closed || openChatId ? null : crewChat && userId && crewState.crew ? (
+        <CampfireDock crew={crewState.crew.members} crewChat={crewChat} conversations={conversations} userId={userId} onOpen={setOpenChat} />
+      ) : (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-tint/[0.08] bg-canvas/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+          <div className="mx-auto flex max-w-3xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-base font-extrabold text-fg">
+                {formatMinorUnits(trip.cost_per_seat_minor, trip.currency)}
+                <span className="text-xs font-semibold text-fg-muted"> /seat</span>
+              </p>
+              <p className="text-[11px] text-fg-muted">
+                {trip.seats_available} of {trip.open_seats} seats open
+              </p>
             </div>
-          )}
+            {isHost ? (
+              <button type="button" onClick={onShare} className="btn btn-primary shrink-0 px-5 py-2.5 text-sm font-bold">
+                Share route
+              </button>
+            ) : (
+              <div className="shrink-0">{joinAction}</div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {actorId && openChatId ? (
+        <ChatPanel
+          conversations={conversations}
+          activeId={openChatId}
+          userId={actorId}
+          loading={chatLoading}
+          onSelect={setOpenChat}
+          onClose={() => setOpenChat(null)}
+        />
+      ) : null}
+      {requesting ? (
+        <RequestDialog tripId={trip.id} hostName={trip.host.name} onClose={() => setRequesting(false)} onDone={crewState.refresh} />
+      ) : null}
     </article>
   );
 }
 
 /** Cover with the title over it (below it on phones), or a tinted header when there is no photo. */
-function TripHero({ trip, isHost, dateRange, stopsOnTheWay }: { trip: Trip; isHost: boolean; dateRange: string; stopsOnTheWay: number }) {
+function TripHero({
+  trip,
+  isHost,
+  closed,
+  dateRange,
+  stopsOnTheWay,
+}: {
+  trip: Trip;
+  isHost: boolean;
+  closed: ClosedReason | null;
+  dateRange: string;
+  stopsOnTheWay: number;
+}) {
   const meta = [
     `Hosted by ${isHost ? "you" : trip.host.name}`,
     stopsOnTheWay > 0 ? `${stopsOnTheWay} ${stopsOnTheWay === 1 ? "stop" : "stops"} on the way` : "Direct route",
-    `${trip.seats_available} ${trip.seats_available === 1 ? "seat" : "seats"} open`,
+    closed ?? `${trip.seats_available} ${trip.seats_available === 1 ? "seat" : "seats"} open`,
   ].join(" · ");
 
   if (!trip.cover_image_url) {
@@ -343,7 +445,19 @@ function HeroPills({ dateRange, days, isHost, overlay }: { dateRange: string; da
   );
 }
 
-function PriceCard({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; onShare: () => void }) {
+function PriceCard({
+  trip,
+  isHost,
+  closed,
+  joinAction,
+  onShare,
+}: {
+  trip: Trip;
+  isHost: boolean;
+  closed: ClosedReason | null;
+  joinAction: ReactNode;
+  onShare: () => void;
+}) {
   const takenSeats = trip.open_seats - trip.seats_available;
   const takenShare = trip.open_seats > 0 ? takenSeats / trip.open_seats : 0;
   return (
@@ -383,8 +497,14 @@ function PriceCard({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; onS
           </div>
         </div>
 
+        {closed ? (
+          <p className="rounded-xl border border-line bg-tint/[0.04] px-3 py-2 text-center text-xs font-semibold text-fg-secondary">
+            {closed}. This route is read-only.
+          </p>
+        ) : null}
+
         {/* On phones and tablets the bottom bar carries the main action. */}
-        <div className="hidden lg:block">
+        <div className={closed ? "hidden" : "hidden lg:block"}>
           {isHost ? (
             <div className="space-y-2">
               <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-fg-secondary">
@@ -395,14 +515,7 @@ function PriceCard({ trip, isHost, onShare }: { trip: Trip; isHost: boolean; onS
               </button>
             </div>
           ) : (
-            <div>
-              <button type="button" disabled aria-describedby="join-coming-soon" className="btn btn-primary w-full px-5 py-2.5 text-sm font-bold">
-                {trip.seats_available > 0 ? "Request to Join" : "Route Full (0 Seats Left)"}
-              </button>
-              <p id="join-coming-soon" className="mt-1.5 text-center text-[11px] text-fg-subtle">
-                Join requests are coming soon
-              </p>
-            </div>
+            joinAction
           )}
         </div>
 

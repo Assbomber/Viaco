@@ -23,6 +23,8 @@ interface CityPickerProps {
   placeholder: string;
   /** Cities that can't be picked here, with the reason shown next to them ("origin"). */
   unavailable?: ReadonlyMap<string, string>;
+  /** Shows the city without letting it be changed. */
+  disabled?: boolean;
   /** Extra classes for the input (sizes differ between fields). */
   className?: string;
   "aria-invalid"?: true;
@@ -57,6 +59,7 @@ export function CityPicker({
   onChange,
   placeholder,
   unavailable,
+  disabled,
   className,
   ...aria
 }: CityPickerProps) {
@@ -146,6 +149,7 @@ export function CityPicker({
         id={id}
         type="text"
         role="combobox"
+        disabled={disabled}
         autoComplete="off"
         spellCheck={false}
         aria-autocomplete="list"

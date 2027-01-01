@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountMenu } from "@/features/auth/components/AccountMenu";
+import { ChatInbox } from "@/features/chat/components/ChatInbox";
 import { HostRouteButton } from "@/features/trips/components/HostRouteButton";
 import { BrandMark } from "./BrandMark";
 
@@ -48,6 +49,7 @@ export function SiteHeader({ centerSlot }: SiteHeaderProps) {
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <HostRouteButton />
+          <ChatInbox />
           <AccountMenu />
         </div>
       </div>
